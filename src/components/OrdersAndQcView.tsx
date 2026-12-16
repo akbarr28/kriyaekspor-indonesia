@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  Camera,
   CheckCircle2,
   ClipboardCheck,
   Clock,
@@ -8,7 +9,6 @@ import {
   Download,
   FilePlus2,
   GitBranch,
-  Lock,
   PackageCheck,
   Plus,
   Split,
@@ -16,7 +16,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import { db } from '../db/database';
-import { generateUuid } from '../services/cryptoService';
 import {
   canCreateOrder,
   canManageWorkAllocationAndConsolidation,
@@ -35,7 +34,7 @@ import {
   downloadConsolidationManifestCsv,
   updateWorkAllocationStatusRecord,
 } from '../services/orderService';
-import { enqueueOfflineMutation, recordAuditLog } from '../services/syncService';
+import { submitQcInspectionRecord } from '../services/qcService';
 import type { Order, OrderStatus, PilotLocation, UserAccount } from '../types';
 
 interface Props {
@@ -107,13 +106,16 @@ export const OrdersAndQcView: React.FC<Props> = ({
   const [submittingOrder, setSubmittingOrder] = useState(false);
 
   // QC Checklist form state
-  const [qcOrderId, setQcOrderId] = useState<string>('ord-004');
+  const [qcOrderId, setQcOrderId] = useState<string>('');
   const [chkDim, setChkDim] = useState(true);
   const [chkMoist, setChkMoist] = useState(true);
-  const [moistureVal, setMoistureVal] = useState('11.4');
+  const [moistureVal, setMoistureVal] = useState('11.5');
   const [chkFinish, setChkFinish] = useState(true);
   const [chkSpec, setChkSpec] = useState(true);
-  const [qcNotes, setQcNotes] = useState('Dimensi presisi, kadar air memenuhi standar ekspor (≤12%), finishing rata.');
+  const [qcNotes, setQcNotes] = useState('');
+  const [qcPhotoFile, setQcPhotoFile] = useState<File | null>(null);
+  const [qcPhotoPreview, setQcPhotoPreview] = useState<string | null>(null);
+  const [submittingQc, setSubmittingQc] = useState(false);
 
   // Consolidation form state
   const [consolHub, setConsolHub] = useState<PilotLocation>('Jepara');
@@ -287,73 +289,46 @@ export const OrdersAndQcView: React.FC<Props> = ({
 
   const handleSubmitQc = async (e: React.FormEvent) => {
     e.preventDefault();
-    const targetOrder = orders.find((o) => o.id === qcOrderId);
-    if (!targetOrder) return;
-
-    const prevAttempts = inspections.filter((i) => i.order_id === targetOrder.id).length;
-    const moistureNum = parseFloat(moistureVal) || 12.0;
-    const moisturePass = chkMoist && moistureNum <= 12.5;
-    const passed = chkDim && moisturePass && chkFinish && chkSpec;
-    const id = generateUuid();
-    const now = new Date().toISOString();
-
-    const record = {
-      id,
-      order_id: targetOrder.id,
-      order_code: targetOrder.order_code,
-      workshop_id: targetOrder.primary_workshop_id,
-      location: targetOrder.location,
-      attempt_no: prevAttempts + 1,
-      check_dimension: chkDim,
-      check_moisture_ok: moisturePass,
-      moisture_reading_pct: moistureNum,
-      check_finishing: chkFinish,
-      check_spec_match: chkSpec,
-      passed,
-      notes: qcNotes.trim() || (passed ? 'Memenuhi seluruh standar mutu ekspor.' : 'Perlu perbaikan.'),
-      inspector_id: user.id,
-      inspector_name: `${user.name} (${user.role})`,
-      sync_status: isOffline ? ('PENDING' as const) : ('SYNCED' as const),
-      inspected_at: now,
-    };
-
-    const syncStatus = await enqueueOfflineMutation({
-      entity: 'qc_inspections',
-      entity_id: id,
-      operation: 'CREATE',
-      summary: `Checklist QC #${record.attempt_no} ${targetOrder.order_code} (${passed ? 'LULUS' : 'REWORK'})`,
-      payload: record,
-      isOffline,
-    });
-    record.sync_status = syncStatus;
-    await db.qc_inspections.add(record);
-
-    const newOrderStatus: OrderStatus = passed ? 'LULUS_QC' : 'PRODUKSI';
-    await db.orders.update(targetOrder.id, {
-      status: newOrderStatus,
-      sync_status: syncStatus,
-      updated_at: now,
-    });
-    await db.workshops.update(targetOrder.primary_workshop_id, {
-      is_active_30d: true,
-      updated_at: now,
-    });
-
-    await recordAuditLog({
-      user,
-      action: 'QC_SUBMIT',
-      target_entity: 'orders',
-      target_id: targetOrder.order_code,
-      summary: `Inspeksi QC #${record.attempt_no} ${passed ? 'LULUS' : 'REWORK'} (kadar air ${moistureNum}%) ${
-        isOffline ? '[OFFLINE]' : '[ONLINE]'
-      }.`,
-    });
-
-    onNotify(
-      isOffline
-        ? `Checklist QC ${targetOrder.order_code} (${passed ? 'LULUS' : 'REWORK'}) tersimpan OFFLINE ke IndexedDB!`
-        : `Checklist QC ${targetOrder.order_code} tersimpan: ${passed ? 'LULUS QC' : 'Perlu Rework'}.`
-    );
+    const effectiveOrderId = qcOrderId || qcCandidateOrders[0]?.id || '';
+    const targetOrder = orders.find((o) => o.id === effectiveOrderId);
+    if (!targetOrder) {
+      onNotify('Pilih pesanan yang akan diinspeksi terlebih dahulu.');
+      return;
+    }
+    setSubmittingQc(true);
+    try {
+      const res = await submitQcInspectionRecord(
+        {
+          order: targetOrder,
+          check_dimension: chkDim,
+          check_moisture_ok: chkMoist,
+          moisture_reading_pct: parseFloat(moistureVal) || 12.0,
+          check_finishing: chkFinish,
+          check_spec_match: chkSpec,
+          notes: qcNotes,
+          photoFile: qcPhotoFile,
+        },
+        user,
+        isOffline
+      );
+      setQcNotes('');
+      setQcPhotoFile(null);
+      if (qcPhotoPreview) {
+        URL.revokeObjectURL(qcPhotoPreview);
+        setQcPhotoPreview(null);
+      }
+      onNotify(
+        res.synced
+          ? `Hasil QC #${res.item.attempt_no} untuk ${targetOrder.order_code}: ${
+              res.item.passed ? 'LULUS QC' : 'REWORK (perlu perbaikan & inspeksi ulang)'
+            }.`
+          : `Hasil QC #${res.item.attempt_no} tersimpan offline (menunggu sinkronisasi).`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal menyimpan hasil QC.');
+    } finally {
+      setSubmittingQc(false);
+    }
   };
 
   const handleAddAllocation = async (e: React.FormEvent) => {
@@ -982,10 +957,11 @@ export const OrdersAndQcView: React.FC<Props> = ({
                 <div>
                   <h3 className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
                     <ClipboardCheck className="h-4 w-4 text-emerald-700" />
-                    Checklist Inspeksi Mutu Digital (FR-06)
+                    Checklist Inspeksi Mutu Digital
                   </h3>
                   <p className="mt-0.5 text-xs text-stone-500">
-                    Mendukung input <strong>100% offline</strong>. Mencatat percobaan ke-1 untuk metrik <em>Lolos Inspeksi Pertama</em>.
+                    Bekerja online maupun offline. Jika ada butir yang tidak lolos, pesanan otomatis
+                    masuk tahap <strong>REWORK</strong> untuk inspeksi ulang.
                   </p>
                 </div>
                 {isOffline && (
@@ -998,7 +974,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
               <label className="block text-xs">
                 <span className="font-semibold text-stone-700">Pilih Pesanan untuk Diinspeksi</span>
                 <select
-                  value={qcOrderId}
+                  value={qcOrderId || qcCandidateOrders[0]?.id || ''}
                   onChange={(e) => setQcOrderId(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm"
                 >
@@ -1072,18 +1048,56 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   <input
                     value={qcNotes}
                     onChange={(e) => setQcNotes(e.target.value)}
+                    placeholder="Catat hasil pengecekan dimensi, finishing, atau perbaikan yang diperlukan..."
                     className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
                   />
                 </label>
               </div>
 
+              {/* Photo Evidence Capture / Upload (US-09) */}
+              <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-stone-700">
+                    Foto Bukti Inspeksi Mutu (Kamera / Galeri)
+                  </span>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 font-semibold text-emerald-800 ring-1 ring-stone-300 hover:bg-stone-100">
+                    <Camera className="h-3.5 w-3.5" />
+                    {qcPhotoFile ? 'Ganti Foto' : 'Ambil / Pilih Foto'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0] ?? null;
+                        setQcPhotoFile(f);
+                        if (qcPhotoPreview) URL.revokeObjectURL(qcPhotoPreview);
+                        setQcPhotoPreview(f ? URL.createObjectURL(f) : null);
+                      }}
+                    />
+                  </label>
+                </div>
+                {qcPhotoPreview && (
+                  <div className="mt-2 flex items-center gap-3">
+                    <img
+                      src={qcPhotoPreview}
+                      alt="Pratinjau foto QC"
+                      className="h-16 w-16 rounded-lg border border-stone-200 object-cover"
+                    />
+                    <span className="truncate text-[11px] text-stone-600">{qcPhotoFile?.name}</span>
+                  </div>
+                )}
+              </div>
+
               <button
                 type="submit"
-                disabled={qcCandidateOrders.length === 0}
+                disabled={qcCandidateOrders.length === 0 || submittingQc}
                 className="w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-900 disabled:opacity-50"
               >
-                {isOffline
-                  ? 'Simpan Hasil QC ke IndexedDB (Offline Queue)'
+                {submittingQc
+                  ? 'Menyimpan...'
+                  : isOffline
+                  ? 'Simpan Hasil QC (Mode Offline)'
                   : 'Simpan & Sahkan Hasil Checklist QC'}
               </button>
             </form>
@@ -1119,6 +1133,20 @@ export const OrdersAndQcView: React.FC<Props> = ({
                       <p className="mt-0.5 text-[11px] text-stone-400">
                         Kadar air: {qc.moisture_reading_pct}% • Oleh: {qc.inspector_name}
                       </p>
+                      {qc.photo_url && (
+                        <a
+                          href={qc.photo_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-2 inline-block"
+                        >
+                          <img
+                            src={qc.photo_url}
+                            alt={`Foto QC ${qc.order_code}`}
+                            className="h-16 w-24 rounded-lg border border-stone-200 object-cover"
+                          />
+                        </a>
+                      )}
                     </div>
                   </div>
                   {qc.sync_status === 'PENDING' && (
