@@ -20,7 +20,6 @@ import {
 import { db } from '../db/database';
 import { generateUuid } from '../services/cryptoService';
 import {
-  canEditWorkshop,
   filterPrivateCostsForUser,
   formatRupiah,
   getAllowedMoreSubtabs,
@@ -33,7 +32,8 @@ import {
   recordAuditLog,
   triggerFileDownload,
 } from '../services/syncService';
-import type { PilotLocation, UserAccount, Workshop } from '../types';
+import type { PilotLocation, UserAccount } from '../types';
+import { WorkshopsSection } from './WorkshopsSection';
 
 interface Props {
   user: UserAccount;
@@ -79,12 +79,6 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
   const syncQueue =
     useLiveQuery(() => db.sync_queue.orderBy('created_at').reverse().toArray(), []) ?? [];
 
-  // Workshop edit state
-  const [editingWorkshopId, setEditingWorkshopId] = useState<string | null>(null);
-  const [editWeeklyCap, setEditWeeklyCap] = useState(40);
-  const [editUsedCap, setEditUsedCap] = useState(20);
-  const [editActive, setEditActive] = useState(true);
-
   // Private HPP calculator state
   const myPrivateCosts = useMemo(
     () => filterPrivateCostsForUser(user, allPrivateCosts),
@@ -110,56 +104,6 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
 
   // Audit filter
   const [auditFilter, setAuditFilter] = useState<'ALL' | 'IP' | 'VERIF' | 'OPS' | 'SYNC'>('ALL');
-
-  // --- Handlers: Workshops ---
-  const startEditWorkshop = (w: Workshop) => {
-    setEditingWorkshopId(w.id);
-    setEditWeeklyCap(w.weekly_capacity_units);
-    setEditUsedCap(w.used_capacity_units);
-    setEditActive(w.is_active_30d);
-  };
-
-  const handleSaveWorkshop = async (w: Workshop) => {
-    const safeUsed = Math.min(Math.max(0, editUsedCap), Math.max(1, editWeeklyCap));
-    const now = new Date().toISOString();
-    const syncStatus = await enqueueOfflineMutation({
-      entity: 'workshops',
-      entity_id: w.id,
-      operation: 'UPDATE',
-      summary: `Update kapasitas ${w.name}: ${safeUsed}/${editWeeklyCap} unit/minggu`,
-      payload: {
-        weekly_capacity_units: editWeeklyCap,
-        used_capacity_units: safeUsed,
-        is_active_30d: editActive,
-      },
-      isOffline,
-    });
-
-    await db.workshops.update(w.id, {
-      weekly_capacity_units: editWeeklyCap,
-      used_capacity_units: safeUsed,
-      is_active_30d: editActive,
-      sync_status: syncStatus,
-      updated_at: now,
-    });
-
-    await recordAuditLog({
-      user,
-      action: 'UPDATE_WORKSHOP_CAPACITY',
-      target_entity: 'workshops',
-      target_id: w.id,
-      summary: `${w.name} diperbarui: kapasitas terpakai ${safeUsed}/${editWeeklyCap} unit/minggu (${
-        isOffline ? 'Antre Offline' : 'Tersinkron'
-      }).`,
-    });
-
-    setEditingWorkshopId(null);
-    onNotify(
-      isOffline
-        ? `Kapasitas ${w.name} disimpan di perangkat (Pending Sync).`
-        : `Kapasitas ${w.name} berhasil diperbarui.`
-    );
-  };
 
   // --- Handlers: Tier-3 Private HPP ---
   const openHppEditorForOrder = (orderId: string) => {
@@ -995,158 +939,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
 
       {/* ================= SUBTAB 3: BENGKEL & KAPASITAS ================= */}
       {subtab === 'workshops' && (
-        <div className="space-y-3">
-          <div className="rounded-xl border border-stone-200 bg-white p-3.5 text-xs text-stone-700">
-            <div className="flex items-center gap-2 font-bold text-stone-900">
-              <Building2 className="h-4 w-4 text-emerald-700" />
-              Direktori &amp; Kapasitas Bengkel Pilot (Tier 1 Transparan)
-            </div>
-            <p className="mt-1 text-stone-600">
-              Eksportir dan Admin Koperasi dapat memantau kapasitas produksi real-time untuk
-              perencanaan pesanan, tanpa melihat HPP internal bengkel. Pemilik bengkel &amp; Admin
-              dapat memperbarui kapasitas (mendukung mode offline).
-            </p>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            {workshops.map((w) => {
-              const utilPct =
-                w.weekly_capacity_units > 0
-                  ? Math.round((w.used_capacity_units / w.weekly_capacity_units) * 100)
-                  : 0;
-              const editable = canEditWorkshop(user, w);
-              const isEditing = editingWorkshopId === w.id;
-
-              return (
-                <div
-                  key={w.id}
-                  className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-700">
-                          {w.location}
-                        </span>
-                        {w.is_active_30d ? (
-                          <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                            Aktif 30h
-                          </span>
-                        ) : (
-                          <span className="rounded-md bg-stone-200 px-2 py-0.5 text-[10px] font-semibold text-stone-600">
-                            Non-Aktif
-                          </span>
-                        )}
-                        {w.sync_status === 'PENDING' && (
-                          <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-                            <CloudOff className="h-2.5 w-2.5" /> Pending
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-1.5 text-sm font-bold text-stone-900">{w.name}</h3>
-                      <p className="text-xs text-stone-500">
-                        Pemilik: {w.owner_name} · {w.specialty}
-                      </p>
-                    </div>
-                    {editable && !isEditing && (
-                      <button
-                        onClick={() => startEditWorkshop(w)}
-                        className="rounded-lg border border-stone-200 px-2 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-50"
-                      >
-                        Ubah
-                      </button>
-                    )}
-                  </div>
-
-                  {!isEditing ? (
-                    <div className="mt-3">
-                      <div className="flex justify-between text-xs">
-                        <span className="text-stone-600">Utilisasi Mingguan</span>
-                        <span className="font-bold text-stone-900">
-                          {w.used_capacity_units} / {w.weekly_capacity_units} unit ({utilPct}%)
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-stone-100">
-                        <div
-                          className={`h-full rounded-full ${
-                            utilPct >= 90
-                              ? 'bg-rose-500'
-                              : utilPct >= 75
-                              ? 'bg-amber-500'
-                              : 'bg-emerald-600'
-                          }`}
-                          style={{ width: `${Math.min(100, utilPct)}%` }}
-                        />
-                      </div>
-                      <div className="mt-2 flex items-center justify-between text-[11px] text-stone-500">
-                        <span>
-                          Sisa slot: <strong>{Math.max(0, w.weekly_capacity_units - w.used_capacity_units)} unit/mgg</strong>
-                        </span>
-                        {w.has_new_buyer_12m && (
-                          <span className="font-medium text-emerald-700">
-                            &#10003; Pembeli Ekspor Baru
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-3 space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="text-[11px] font-semibold text-stone-700">
-                            Kapasitas/Minggu
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            value={editWeeklyCap}
-                            onChange={(e) => setEditWeeklyCap(Number(e.target.value))}
-                            className="mt-0.5 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[11px] font-semibold text-stone-700">
-                            Terpakai (Unit)
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={editUsedCap}
-                            onChange={(e) => setEditUsedCap(Number(e.target.value))}
-                            className="mt-0.5 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-                          />
-                        </div>
-                      </div>
-                      <label className="flex items-center gap-2 text-xs text-stone-700">
-                        <input
-                          type="checkbox"
-                          checked={editActive}
-                          onChange={(e) => setEditActive(e.target.checked)}
-                          className="h-4 w-4 rounded accent-emerald-700"
-                        />
-                        Status Aktif 30 Hari Terakhir
-                      </label>
-                      <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => setEditingWorkshopId(null)}
-                          className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-semibold text-stone-700"
-                        >
-                          Batal
-                        </button>
-                        <button
-                          onClick={() => handleSaveWorkshop(w)}
-                          className="rounded-lg bg-emerald-800 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-900"
-                        >
-                          Simpan
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <WorkshopsSection user={user} isOffline={isOffline} onNotify={onNotify} />
       )}
 
       {/* ================= SUBTAB 4: AUDIT LOG & SYNC QUEUE ================= */}

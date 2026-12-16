@@ -13,6 +13,7 @@ import {
   requireAuth,
   requireRole,
 } from './auth';
+import { workshopsRouter } from './routes/workshops';
 
 initSchema();
 seedServerDatabaseIfEmpty();
@@ -255,6 +256,9 @@ app.post('/api/auth/login', handleLogin);
 app.post('/api/auth/logout', requireAuth, handleLogout);
 app.get('/api/auth/me', requireAuth, handleGetMe);
 
+// ================= WORKSHOPS ENDPOINTS (US-01) =================
+app.use('/api/workshops', workshopsRouter);
+
 // Tier-3 Private Costs Direct Endpoint (strictly PERAJIN only — proves 403 for all other roles)
 app.get(
   '/api/private-costs',
@@ -363,6 +367,7 @@ app.post('/api/sync/push', requireAuth, (req: AuthenticatedRequest, res: Respons
               `UPDATE workshops SET
                 name = COALESCE(?, name),
                 owner_name = COALESCE(?, owner_name),
+                location = COALESCE(?, location),
                 specialty = COALESCE(?, specialty),
                 weekly_capacity_units = COALESCE(?, weekly_capacity_units),
                 used_capacity_units = COALESCE(?, used_capacity_units),
@@ -375,6 +380,7 @@ app.post('/api/sync/push', requireAuth, (req: AuthenticatedRequest, res: Respons
             .run(
               strOrNull(p.name),
               strOrNull(p.owner_name),
+              strOrNull(p.location),
               strOrNull(p.specialty),
               numOrNull(p.weekly_capacity_units),
               numOrNull(p.used_capacity_units),
@@ -382,6 +388,25 @@ app.post('/api/sync/push', requireAuth, (req: AuthenticatedRequest, res: Respons
               p.has_new_buyer_12m !== undefined ? (p.has_new_buyer_12m ? 1 : 0) : null,
               now,
               m.entity_id
+            );
+        } else if (m.operation === 'CREATE' && user.role === 'ADMIN') {
+          sqlite
+            .prepare(
+              `INSERT INTO workshops (
+                id, name, owner_name, location, specialty,
+                weekly_capacity_units, used_capacity_units, is_active_30d, has_new_buyer_12m, version, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)`
+            )
+            .run(
+              m.entity_id,
+              String(p.name),
+              String(p.owner_name),
+              String(p.location),
+              String(p.specialty),
+              Number(p.weekly_capacity_units),
+              Number(p.used_capacity_units || 0),
+              p.is_active_30d !== false ? 1 : 0,
+              now
             );
         }
         results.push({ id: m.id, status: 'SYNCED' });
