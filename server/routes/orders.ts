@@ -269,3 +269,229 @@ ordersRouter.post(
     res.json({ item: formatOrder(updated) });
   }
 );
+
+// US-05: Artisan (or Exporter on counter-offer) Accept / Negotiate / Reject RFQ
+ordersRouter.patch('/:id/decision', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const user = req.user!;
+  const id = String(req.params.id);
+  const decision = String(req.body?.decision || '').toUpperCase();
+  const proposedPrice =
+    req.body?.agreed_price_total !== undefined ? Number(req.body.agreed_price_total) : undefined;
+  const notes = req.body?.negotiation_notes ? String(req.body.negotiation_notes).trim() : '';
+
+  if (!['ACCEPT', 'NEGOTIATE', 'REJECT'].includes(decision)) {
+    res.status(400).json({ error: 'Keputusan harus ACCEPT, NEGOTIATE, atau REJECT.' });
+    return;
+  }
+
+  const order = sqlite
+    .prepare('SELECT * FROM orders WHERE id = ?')
+    .get(id) as Record<string, unknown> | undefined;
+  if (!order) {
+    res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    return;
+  }
+
+  if (!['PENAWARAN', 'NEGOSIASI'].includes(String(order.status))) {
+    res.status(400).json({ error: 'Pesanan ini sudah diproses dan tidak dalam tahap penawaran.' });
+    return;
+  }
+
+  const isOwningPerajin = user.role === 'PERAJIN' && user.workshop_id === order.primary_workshop_id;
+  const isOwningExporter = user.role === 'EKSPORTIR' && user.id === order.exporter_id;
+  if (!isOwningPerajin && !(isOwningExporter && order.status === 'NEGOSIASI') && user.role !== 'ADMIN') {
+    res.status(403).json({ error: 'Anda tidak berwenang memproses penawaran pesanan ini.' });
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const finalPrice =
+    proposedPrice && Number.isFinite(proposedPrice) && proposedPrice >= 100000
+      ? proposedPrice
+      : Number(order.agreed_price_total);
+
+  let nextStatus = 'DITERIMA';
+  if (decision === 'NEGOTIATE') {
+    if (!notes) {
+      res.status(400).json({ error: 'Tuliskan catatan negosiasi harga atau jadwal.' });
+      return;
+    }
+    nextStatus = 'NEGOSIASI';
+  } else if (decision === 'REJECT') {
+    nextStatus = 'DITOLAK';
+  }
+
+  const revs = JSON.parse(String(order.spec_revisions_json || '[]'));
+  const updatedRevs =
+    decision === 'ACCEPT'
+      ? revs.map((r: Record<string, unknown>) => ({ ...r, artisan_approved: true }))
+      : revs;
+
+  sqlite
+    .prepare(
+      `UPDATE orders SET
+        status = ?, agreed_price_total = ?, negotiation_notes = ?, spec_revisions_json = ?,
+        version = version + 1, updated_at = ?
+       WHERE id = ?`
+    )
+    .run(
+      nextStatus,
+      finalPrice,
+      notes || (order.negotiation_notes as string | null) || null,
+      JSON.stringify(updatedRevs),
+      now,
+      id
+    );
+
+  // When order is accepted, reserve capacity on the primary workshop & mark active
+  if (decision === 'ACCEPT') {
+    const ws = sqlite
+      .prepare('SELECT id, weekly_capacity_units, used_capacity_units, has_new_buyer_12m FROM workshops WHERE id = ?')
+      .get(String(order.primary_workshop_id)) as
+      | { id: string; weekly_capacity_units: number; used_capacity_units: number; has_new_buyer_12m: number }
+      | undefined;
+
+    if (ws) {
+      const nextUsed = Math.min(ws.weekly_capacity_units, ws.used_capacity_units + Number(order.quantity));
+      sqlite
+        .prepare(
+          `UPDATE workshops
+           SET used_capacity_units = ?, is_active_30d = 1, has_new_buyer_12m = ?, version = version + 1, updated_at = ?
+           WHERE id = ?`
+        )
+        .run(nextUsed, ws.has_new_buyer_12m || Number(order.is_new_buyer_12m) ? 1 : 0, now, ws.id);
+    }
+  }
+
+  const labelMap: Record<string, string> = {
+    ACCEPT: 'Menerima pesanan',
+    NEGOTIATE: 'Mengajukan negosiasi untuk',
+    REJECT: 'Menolak penawaran',
+  };
+
+  recordServerAudit({
+    actor_id: user.id,
+    actor_name: user.name,
+    actor_role: user.role,
+    action: 'DECIDE_ORDER',
+    target_entity: 'orders',
+    target_id: String(order.order_code),
+    summary: `${labelMap[decision]} ${order.order_code} (status: ${nextStatus})${notes ? `. Catatan: ${notes}` : ''}.`,
+  });
+
+  const updated = sqlite
+    .prepare('SELECT * FROM orders WHERE id = ?')
+    .get(id) as Record<string, unknown>;
+  res.json({ item: formatOrder(updated) });
+});
+
+// US-05: Artisan approves latest specification revision
+ordersRouter.post(
+  '/:id/approve-spec',
+  requireAuth,
+  requireRole('PERAJIN', 'ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const id = String(req.params.id);
+    const order = sqlite
+      .prepare('SELECT * FROM orders WHERE id = ?')
+      .get(id) as Record<string, unknown> | undefined;
+
+    if (!order) {
+      res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+      return;
+    }
+    if (user.role === 'PERAJIN' && user.workshop_id !== order.primary_workshop_id) {
+      res.status(403).json({ error: 'Hanya perajin bengkel pelaksana yang dapat menyetujui spesifikasi.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const revs = JSON.parse(String(order.spec_revisions_json || '[]'));
+    const approvedRevs = revs.map((r: Record<string, unknown>) => ({ ...r, artisan_approved: true }));
+
+    sqlite
+      .prepare(
+        `UPDATE orders SET spec_revisions_json = ?, version = version + 1, updated_at = ? WHERE id = ?`
+      )
+      .run(JSON.stringify(approvedRevs), now, id);
+
+    recordServerAudit({
+      actor_id: user.id,
+      actor_name: user.name,
+      actor_role: user.role,
+      action: 'APPROVE_SPEC',
+      target_entity: 'orders',
+      target_id: String(order.order_code),
+      summary: `Menyetujui revisi spesifikasi v${order.spec_version} untuk pesanan ${order.order_code}.`,
+    });
+
+    const updated = sqlite
+      .prepare('SELECT * FROM orders WHERE id = ?')
+      .get(id) as Record<string, unknown>;
+    res.json({ item: formatOrder(updated) });
+  }
+);
+
+// US-05: Advance production stage (DITERIMA -> BAHAN_SIAP -> PRODUKSI -> PENGERINGAN -> SIAP_QC)
+const ALLOWED_STAGE_NEXT: Record<string, string[]> = {
+  DITERIMA: ['BAHAN_SIAP'],
+  BAHAN_SIAP: ['PRODUKSI'],
+  PRODUKSI: ['PENGERINGAN'],
+  PENGERINGAN: ['SIAP_QC'],
+  REWORK: ['PRODUKSI', 'SIAP_QC'],
+};
+
+ordersRouter.patch(
+  '/:id/status',
+  requireAuth,
+  requireRole('PERAJIN', 'ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const id = String(req.params.id);
+    const nextStatus = String(req.body?.status || '').toUpperCase();
+
+    const order = sqlite
+      .prepare('SELECT * FROM orders WHERE id = ?')
+      .get(id) as Record<string, unknown> | undefined;
+    if (!order) {
+      res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+      return;
+    }
+    if (user.role === 'PERAJIN' && user.workshop_id !== order.primary_workshop_id) {
+      res.status(403).json({ error: 'Hanya perajin bengkel pelaksana yang dapat memperbarui progres.' });
+      return;
+    }
+
+    const allowedNext = ALLOWED_STAGE_NEXT[String(order.status)] ?? [];
+    if (!allowedNext.includes(nextStatus)) {
+      res.status(400).json({
+        error: `Transisi status tidak valid dari ${order.status} ke ${nextStatus}.`,
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    sqlite
+      .prepare('UPDATE orders SET status = ?, version = version + 1, updated_at = ? WHERE id = ?')
+      .run(nextStatus, now, id);
+    sqlite
+      .prepare('UPDATE workshops SET is_active_30d = 1, updated_at = ? WHERE id = ?')
+      .run(now, String(order.primary_workshop_id));
+
+    recordServerAudit({
+      actor_id: user.id,
+      actor_name: user.name,
+      actor_role: user.role,
+      action: 'DECIDE_ORDER',
+      target_entity: 'orders',
+      target_id: String(order.order_code),
+      summary: `Memperbarui tahap produksi ${order.order_code}: ${order.status} → ${nextStatus}.`,
+    });
+
+    const updated = sqlite
+      .prepare('SELECT * FROM orders WHERE id = ?')
+      .get(id) as Record<string, unknown>;
+    res.json({ item: formatOrder(updated) });
+  }
+);

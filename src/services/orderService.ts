@@ -180,3 +180,177 @@ export async function addOrderSpecRevision(
 
   return { item: updated, synced: false };
 }
+
+export async function decideOrderRecord(
+  order: Order,
+  decision: 'ACCEPT' | 'NEGOTIATE' | 'REJECT',
+  options: { agreed_price_total?: number; negotiation_notes?: string },
+  user: UserAccount,
+  isOffline: boolean
+): Promise<{ item: Order; synced: boolean }> {
+  if (!isOffline) {
+    try {
+      const resp = await apiRequest<{ item: Order }>(`/api/orders/${order.id}/decision`, {
+        method: 'PATCH',
+        body: { decision, ...options },
+      });
+      await db.orders.put(resp.item);
+      await pullSnapshotFromServer();
+      return { item: resp.item, synced: true };
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+    }
+  }
+
+  const now = new Date().toISOString();
+  const nextStatus =
+    decision === 'ACCEPT' ? 'DITERIMA' : decision === 'NEGOTIATE' ? 'NEGOSIASI' : 'DITOLAK';
+  const updatedRevs =
+    decision === 'ACCEPT'
+      ? order.spec_revisions.map((r) => ({ ...r, artisan_approved: true }))
+      : order.spec_revisions;
+  const finalPrice = options.agreed_price_total ?? order.agreed_price_total;
+
+  const syncStatus = await enqueueOfflineMutation({
+    entity: 'orders',
+    entity_id: order.id,
+    operation: 'UPDATE',
+    base_version: order.version ?? 1,
+    summary: `Keputusan penawaran ${order.order_code}: ${nextStatus}`,
+    payload: {
+      status: nextStatus,
+      agreed_price_total: finalPrice,
+      negotiation_notes: options.negotiation_notes ?? order.negotiation_notes,
+      spec_revisions: updatedRevs,
+    },
+    isOffline: true,
+  });
+
+  const updated: Order = {
+    ...order,
+    status: nextStatus,
+    agreed_price_total: finalPrice,
+    negotiation_notes: options.negotiation_notes ?? order.negotiation_notes,
+    spec_revisions: updatedRevs,
+    sync_status: syncStatus,
+    updated_at: now,
+  };
+  await db.orders.put(updated);
+  if (decision === 'ACCEPT') {
+    const ws = await db.workshops.get(order.primary_workshop_id);
+    if (ws) {
+      await db.workshops.update(ws.id, {
+        used_capacity_units: Math.min(ws.weekly_capacity_units, ws.used_capacity_units + order.quantity),
+        is_active_30d: true,
+        updated_at: now,
+      });
+    }
+  }
+  await recordAuditLog({
+    user,
+    action: 'DECIDE_ORDER',
+    target_entity: 'orders',
+    target_id: order.order_code,
+    summary: `Keputusan penawaran ${order.order_code}: ${nextStatus} (offline).`,
+  });
+
+  return { item: updated, synced: false };
+}
+
+export async function approveOrderSpecRecord(
+  order: Order,
+  user: UserAccount,
+  isOffline: boolean
+): Promise<{ item: Order; synced: boolean }> {
+  if (!isOffline) {
+    try {
+      const resp = await apiRequest<{ item: Order }>(`/api/orders/${order.id}/approve-spec`, {
+        method: 'POST',
+      });
+      await db.orders.put(resp.item);
+      await pullSnapshotFromServer();
+      return { item: resp.item, synced: true };
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+    }
+  }
+
+  const now = new Date().toISOString();
+  const updatedRevs = order.spec_revisions.map((r) => ({ ...r, artisan_approved: true }));
+  const syncStatus = await enqueueOfflineMutation({
+    entity: 'orders',
+    entity_id: order.id,
+    operation: 'UPDATE',
+    base_version: order.version ?? 1,
+    summary: `Setujui spesifikasi v${order.spec_version} (${order.order_code})`,
+    payload: { spec_revisions: updatedRevs },
+    isOffline: true,
+  });
+
+  const updated: Order = {
+    ...order,
+    spec_revisions: updatedRevs,
+    sync_status: syncStatus,
+    updated_at: now,
+  };
+  await db.orders.put(updated);
+  await recordAuditLog({
+    user,
+    action: 'APPROVE_SPEC',
+    target_entity: 'orders',
+    target_id: order.order_code,
+    summary: `Menyetujui spesifikasi v${order.spec_version} secara offline.`,
+  });
+
+  return { item: updated, synced: false };
+}
+
+export async function advanceOrderStatusRecord(
+  order: Order,
+  nextStatus: Order['status'],
+  user: UserAccount,
+  isOffline: boolean
+): Promise<{ item: Order; synced: boolean }> {
+  if (!isOffline) {
+    try {
+      const resp = await apiRequest<{ item: Order }>(`/api/orders/${order.id}/status`, {
+        method: 'PATCH',
+        body: { status: nextStatus },
+      });
+      await db.orders.put(resp.item);
+      await pullSnapshotFromServer();
+      return { item: resp.item, synced: true };
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+    }
+  }
+
+  const now = new Date().toISOString();
+  const syncStatus = await enqueueOfflineMutation({
+    entity: 'orders',
+    entity_id: order.id,
+    operation: 'UPDATE',
+    base_version: order.version ?? 1,
+    summary: `Progres ${order.order_code}: ${order.status} → ${nextStatus}`,
+    payload: { status: nextStatus },
+    isOffline: true,
+  });
+
+  const updated: Order = {
+    ...order,
+    status: nextStatus,
+    sync_status: syncStatus,
+    updated_at: now,
+  };
+  await db.orders.put(updated);
+  await db.workshops.update(order.primary_workshop_id, { is_active_30d: true, updated_at: now });
+  await recordAuditLog({
+    user,
+    action: 'DECIDE_ORDER',
+    target_entity: 'orders',
+    target_id: order.order_code,
+    summary: `Memperbarui status ${order.order_code} → ${nextStatus} secara offline.`,
+  });
+
+  return { item: updated, synced: false };
+}

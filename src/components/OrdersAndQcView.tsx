@@ -22,7 +22,13 @@ import {
   canSubmitQc,
   formatRupiah,
 } from '../services/rbacService';
-import { addOrderSpecRevision, createOrderRecord } from '../services/orderService';
+import {
+  addOrderSpecRevision,
+  advanceOrderStatusRecord,
+  approveOrderSpecRecord,
+  createOrderRecord,
+  decideOrderRecord,
+} from '../services/orderService';
 import { enqueueOfflineMutation, recordAuditLog } from '../services/syncService';
 import type { Order, OrderStatus, PilotLocation, UserAccount } from '../types';
 
@@ -34,10 +40,11 @@ interface Props {
 }
 
 const ORDER_STATUS_NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
-  PENAWARAN: 'DITERIMA',
-  DITERIMA: 'PRODUKSI',
+  DITERIMA: 'BAHAN_SIAP',
+  BAHAN_SIAP: 'PRODUKSI',
   PRODUKSI: 'PENGERINGAN',
   PENGERINGAN: 'SIAP_QC',
+  REWORK: 'SIAP_QC',
 };
 
 const STATUS_BADGE: Record<OrderStatus, string> = {
@@ -67,9 +74,12 @@ export const OrdersAndQcView: React.FC<Props> = ({
   const [selectedOrderId, setSelectedOrderId] = useState<string>('');
   const [showNewOrderForm, setShowNewOrderForm] = useState(false);
 
-  // Spec revision state
+  // Spec revision & negotiation state
   const [revisionOrderId, setRevisionOrderId] = useState<string | null>(null);
   const [revisionNote, setRevisionNote] = useState('');
+  const [negotiateOrderId, setNegotiateOrderId] = useState<string | null>(null);
+  const [negotiatePrice, setNegotiatePrice] = useState<number>(0);
+  const [negotiateNote, setNegotiateNote] = useState('');
 
   // New Order (RFQ) form state
   const [buyerName, setBuyerName] = useState('');
@@ -117,11 +127,20 @@ export const OrdersAndQcView: React.FC<Props> = ({
     useLiveQuery(() => db.shipment_consolidations.orderBy('created_at').reverse().toArray(), []) ??
     [];
 
-  const filteredOrders =
-    locFilter === 'ALL' ? orders : orders.filter((o) => o.location === locFilter);
+  const scopedOrders =
+    user.role === 'PERAJIN' && user.workshop_id
+      ? orders.filter(
+          (o) =>
+            o.primary_workshop_id === user.workshop_id ||
+            allocations.some((a) => a.order_id === o.id && a.workshop_id === user.workshop_id)
+        )
+      : orders;
 
-  const qcCandidateOrders = orders.filter(
-    (o) => o.status === 'SIAP_QC' || o.status === 'PENGERINGAN' || o.status === 'PRODUKSI'
+  const filteredOrders =
+    locFilter === 'ALL' ? scopedOrders : scopedOrders.filter((o) => o.location === locFilter);
+
+  const qcCandidateOrders = scopedOrders.filter(
+    (o) => o.status === 'SIAP_QC' || o.status === 'REWORK' || o.status === 'PENGERINGAN'
   );
 
   const eligibleForConsolidation = orders.filter((o) => {
@@ -133,24 +152,42 @@ export const OrdersAndQcView: React.FC<Props> = ({
   const handleAdvanceStatus = async (order: Order) => {
     const next = ORDER_STATUS_NEXT[order.status];
     if (!next) return;
-    const now = new Date().toISOString();
-    const syncStatus = await enqueueOfflineMutation({
-      entity: 'orders',
-      entity_id: order.id,
-      operation: 'UPDATE',
-      summary: `Update status ${order.order_code}: ${order.status} → ${next}`,
-      payload: { status: next },
-      isOffline,
-    });
-    await db.orders.update(order.id, { status: next, sync_status: syncStatus, updated_at: now });
-    if (order.primary_workshop_id) {
-      await db.workshops.update(order.primary_workshop_id, { is_active_30d: true, updated_at: now });
+    try {
+      const res = await advanceOrderStatusRecord(order, next, user, isOffline);
+      onNotify(
+        res.synced
+          ? `Status ${order.order_code} diperbarui menjadi ${next.replace('_', ' ')}.`
+          : `Status ${order.order_code} → ${next} disimpan lokal (menunggu sinkronisasi).`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal memperbarui status produksi.');
     }
-    onNotify(
-      isOffline
-        ? `Status ${order.order_code} → ${next} tersimpan OFFLINE (antrean sync).`
-        : `Status ${order.order_code} diperbarui menjadi ${next.replace('_', ' ')}.`
-    );
+  };
+
+  const handleDecision = async (
+    order: Order,
+    decision: 'ACCEPT' | 'NEGOTIATE' | 'REJECT',
+    priceOverride?: number,
+    notesOverride?: string
+  ) => {
+    try {
+      const res = await decideOrderRecord(
+        order,
+        decision,
+        { agreed_price_total: priceOverride, negotiation_notes: notesOverride },
+        user,
+        isOffline
+      );
+      setNegotiateOrderId(null);
+      setNegotiateNote('');
+      onNotify(
+        res.synced
+          ? `Pesanan ${order.order_code} diperbarui menjadi ${res.item.status}.`
+          : `Keputusan untuk ${order.order_code} disimpan lokal (menunggu sinkronisasi).`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal memproses keputusan pesanan.');
+    }
   };
 
   const handleAddSpecRevision = async (order: Order) => {
@@ -170,29 +207,16 @@ export const OrdersAndQcView: React.FC<Props> = ({
   };
 
   const handleApproveSpec = async (order: Order) => {
-    const now = new Date().toISOString();
-    const updatedRevs = order.spec_revisions.map((r) => ({ ...r, artisan_approved: true }));
-    const syncStatus = await enqueueOfflineMutation({
-      entity: 'orders',
-      entity_id: order.id,
-      operation: 'UPDATE',
-      summary: `Perajin menyetujui spesifikasi v${order.spec_version} (${order.order_code})`,
-      payload: { spec_revisions: updatedRevs },
-      isOffline,
-    });
-    await db.orders.update(order.id, {
-      spec_revisions: updatedRevs,
-      sync_status: syncStatus,
-      updated_at: now,
-    });
-    await recordAuditLog({
-      user,
-      action: 'APPROVE_SPEC',
-      target_entity: 'orders',
-      target_id: order.order_code,
-      summary: `Perajin menyetujui perubahan spesifikasi v${order.spec_version}.`,
-    });
-    onNotify(`Spesifikasi v${order.spec_version} untuk ${order.order_code} resmi disetujui.`);
+    try {
+      const res = await approveOrderSpecRecord(order, user, isOffline);
+      onNotify(
+        res.synced
+          ? `Spesifikasi v${order.spec_version} untuk ${order.order_code} resmi disetujui.`
+          : `Persetujuan spesifikasi ${order.order_code} disimpan lokal (menunggu sinkronisasi).`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal menyetujui spesifikasi.');
+    }
   };
 
   const handleCreateOrder = async (e: React.FormEvent) => {
@@ -673,12 +697,18 @@ export const OrdersAndQcView: React.FC<Props> = ({
                     )}
                   </div>
 
-                  {needsSpecApproval && (
+                  {order.negotiation_notes && (
+                    <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+                      <strong>Catatan Negosiasi / Keputusan:</strong> {order.negotiation_notes}
+                    </div>
+                  )}
+
+                  {needsSpecApproval && order.status !== 'PENAWARAN' && order.status !== 'DITOLAK' && (
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950">
                       <span>
                         <strong>Revisi v{latestRev.version_no}:</strong> {latestRev.change_summary}
                       </span>
-                      {user.role === 'PERAJIN' && (
+                      {user.role === 'PERAJIN' && user.workshop_id === order.primary_workshop_id && (
                         <button
                           onClick={() => handleApproveSpec(order)}
                           className="rounded-lg bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-800"
@@ -698,14 +728,54 @@ export const OrdersAndQcView: React.FC<Props> = ({
                       {isExpanded ? 'Tutup Riwayat Spec' : `Riwayat Spec (${order.spec_revisions.length})`}
                     </button>
 
-                    {(user.role === 'PERAJIN' || user.role === 'ADMIN') && nextStatus && (
-                      <button
-                        onClick={() => handleAdvanceStatus(order)}
-                        className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
-                      >
-                        Lanjut ke {nextStatus.replace('_', ' ')}
-                      </button>
+                    {/* RFQ Accept / Negotiate / Reject controls (US-05) */}
+                    {((user.role === 'PERAJIN' &&
+                      user.workshop_id === order.primary_workshop_id &&
+                      (order.status === 'PENAWARAN' || order.status === 'NEGOSIASI')) ||
+                      (user.role === 'EKSPORTIR' && order.status === 'NEGOSIASI')) && (
+                      <>
+                        <button
+                          onClick={() => handleDecision(order, 'ACCEPT')}
+                          className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                        >
+                          Terima Pesanan
+                        </button>
+                        <button
+                          onClick={() => {
+                            setNegotiateOrderId(negotiateOrderId === order.id ? null : order.id);
+                            setNegotiatePrice(order.agreed_price_total);
+                            setNegotiateNote('');
+                          }}
+                          className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                        >
+                          Negosiasi
+                        </button>
+                        <button
+                          onClick={() =>
+                            handleDecision(
+                              order,
+                              'REJECT',
+                              undefined,
+                              'Kapasitas bengkel penuh atau jadwal tidak sesuai.'
+                            )
+                          }
+                          className="rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                        >
+                          Tolak
+                        </button>
+                      </>
                     )}
+
+                    {((user.role === 'PERAJIN' && user.workshop_id === order.primary_workshop_id) ||
+                      user.role === 'ADMIN') &&
+                      nextStatus && (
+                        <button
+                          onClick={() => handleAdvanceStatus(order)}
+                          className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                        >
+                          Lanjut ke {nextStatus.replace('_', ' ')}
+                        </button>
+                      )}
 
                     {canSubmitQc(user) && order.status === 'SIAP_QC' && (
                       <button
@@ -719,17 +789,58 @@ export const OrdersAndQcView: React.FC<Props> = ({
                       </button>
                     )}
 
-                    {user.role === 'EKSPORTIR' && order.status !== 'TERKIRIM' && (
-                      <button
-                        onClick={() =>
-                          setRevisionOrderId(revisionOrderId === order.id ? null : order.id)
-                        }
-                        className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-900 hover:bg-sky-100"
-                      >
-                        Ajukan Revisi Spec
-                      </button>
-                    )}
+                    {user.role === 'EKSPORTIR' &&
+                      !['TERKIRIM', 'DITOLAK'].includes(order.status) && (
+                        <button
+                          onClick={() =>
+                            setRevisionOrderId(revisionOrderId === order.id ? null : order.id)
+                          }
+                          className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-900 hover:bg-sky-100"
+                        >
+                          Ajukan Revisi Spec
+                        </button>
+                      )}
                   </div>
+
+                  {/* Negotiation inline panel */}
+                  {negotiateOrderId === order.id && (
+                    <div className="mt-2.5 space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+                      <p className="text-xs font-bold text-stone-800">Ajukan Negosiasi Harga / Jadwal</p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <input
+                          type="number"
+                          min={100000}
+                          step={100000}
+                          value={negotiatePrice}
+                          onChange={(e) => setNegotiatePrice(Number(e.target.value))}
+                          className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs"
+                          placeholder="Usulan harga total (Rp)"
+                        />
+                        <input
+                          value={negotiateNote}
+                          onChange={(e) => setNegotiateNote(e.target.value)}
+                          placeholder="Alasan / syarat negosiasi..."
+                          className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          onClick={() => setNegotiateOrderId(null)}
+                          className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs text-stone-600"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          onClick={() =>
+                            handleDecision(order, 'NEGOTIATE', negotiatePrice, negotiateNote)
+                          }
+                          className="rounded-lg bg-amber-700 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-800"
+                        >
+                          Kirim Negosiasi
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Spec revision input */}
                   {revisionOrderId === order.id && (
