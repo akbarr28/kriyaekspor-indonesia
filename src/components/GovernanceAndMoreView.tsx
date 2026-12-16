@@ -5,34 +5,24 @@ import {
   BarChart3,
   Building2,
   CheckCircle2,
-  CloudOff,
   Download,
-  Edit3,
   FileJson,
   FileSpreadsheet,
   Lock,
   RefreshCw,
-  Save,
   ShieldCheck,
-  ShieldOff,
   TrendingUp,
 } from 'lucide-react';
 import { db } from '../db/database';
-import { generateUuid } from '../services/cryptoService';
 import {
-  filterPrivateCostsForUser,
-  formatRupiah,
   getAllowedMoreSubtabs,
   type MoreSubtabId,
   ROLE_COLORS,
   ROLE_LABELS,
 } from '../services/rbacService';
-import {
-  enqueueOfflineMutation,
-  recordAuditLog,
-  triggerFileDownload,
-} from '../services/syncService';
+import { recordAuditLog, triggerFileDownload } from '../services/syncService';
 import type { PilotLocation, UserAccount } from '../types';
+import { PrivateHppSection } from './PrivateHppSection';
 import { WorkshopsSection } from './WorkshopsSection';
 
 interface Props {
@@ -79,108 +69,11 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
   const syncQueue =
     useLiveQuery(() => db.sync_queue.orderBy('created_at').reverse().toArray(), []) ?? [];
 
-  // Private HPP calculator state
-  const myPrivateCosts = useMemo(
-    () => filterPrivateCostsForUser(user, allPrivateCosts),
-    [user, allPrivateCosts]
-  );
-  const myOrders = useMemo(
-    () =>
-      user.role === 'PERAJIN' && user.workshop_id
-        ? orders.filter((o) => o.primary_workshop_id === user.workshop_id)
-        : [],
-    [user, orders]
-  );
-
-  const [hppOrderId, setHppOrderId] = useState<string>('');
-  const [hppMaterial, setHppMaterial] = useState<number>(28000000);
-  const [hppLabor, setHppLabor] = useState<number>(17500000);
-  const [hppOverhead, setHppOverhead] = useState<number>(4800000);
-  const [hppRevenue, setHppRevenue] = useState<number>(61200000);
-  const [showHppForm, setShowHppForm] = useState(false);
-
   // MOV location filter
   const [movLocation, setMovLocation] = useState<'ALL' | PilotLocation>('ALL');
 
   // Audit filter
   const [auditFilter, setAuditFilter] = useState<'ALL' | 'IP' | 'VERIF' | 'OPS' | 'SYNC'>('ALL');
-
-  // --- Handlers: Tier-3 Private HPP ---
-  const openHppEditorForOrder = (orderId: string) => {
-    const existing = myPrivateCosts.find((c) => c.order_id === orderId);
-    const ord = myOrders.find((o) => o.id === orderId);
-    setHppOrderId(orderId);
-    if (existing) {
-      setHppMaterial(existing.material_cost);
-      setHppLabor(existing.labor_cost);
-      setHppOverhead(existing.overhead_cost);
-      setHppRevenue(existing.revenue_received);
-    } else if (ord) {
-      const rev = ord.agreed_price_total;
-      setHppRevenue(rev);
-      setHppMaterial(Math.round(rev * 0.46));
-      setHppLabor(Math.round(rev * 0.28));
-      setHppOverhead(Math.round(rev * 0.08));
-    }
-    setShowHppForm(true);
-  };
-
-  const liveTotalCost = hppMaterial + hppLabor + hppOverhead;
-  const liveNetProfit = hppRevenue - liveTotalCost;
-  const liveMarginPct = hppRevenue > 0 ? Number(((liveNetProfit / hppRevenue) * 100).toFixed(1)) : 0;
-
-  const handleSavePrivateHpp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (user.role !== 'PERAJIN' || !user.workshop_id) return;
-    const ord = myOrders.find((o) => o.id === hppOrderId) ?? myOrders[0];
-    if (!ord) return;
-
-    const existing = myPrivateCosts.find((c) => c.order_id === ord.id);
-    const recordId = existing ? existing.id : generateUuid();
-    const now = new Date().toISOString();
-
-    const payload = {
-      id: recordId,
-      workshop_id: user.workshop_id,
-      order_id: ord.id,
-      order_code: ord.order_code,
-      material_cost: hppMaterial,
-      labor_cost: hppLabor,
-      overhead_cost: hppOverhead,
-      revenue_received: hppRevenue,
-      net_margin_pct: liveMarginPct,
-      updated_at: now,
-    };
-
-    const syncStatus = await enqueueOfflineMutation({
-      entity: 'workshop_private_costs',
-      entity_id: recordId,
-      operation: existing ? 'UPDATE' : 'CREATE',
-      summary: `Simpan HPP Privat ${ord.order_code} (Tier 3 terenkripsi lokal)`,
-      payload: { order_code: ord.order_code, net_margin_pct: liveMarginPct },
-      isOffline,
-    });
-
-    await db.workshop_private_costs.put({
-      ...payload,
-      sync_status: syncStatus,
-    });
-
-    await recordAuditLog({
-      user,
-      action: 'UPDATE_PRIVATE_HPP',
-      target_entity: 'workshop_private_costs',
-      target_id: ord.order_code,
-      summary: `Pemilik bengkel memperbarui catatan HPP privat untuk ${ord.order_code} (nominal biaya disembunyikan dari audit log publik).`,
-    });
-
-    setShowHppForm(false);
-    onNotify(
-      isOffline
-        ? `HPP Privat ${ord.order_code} disimpan lokal (Tier 3, Pending Sync).`
-        : `HPP Privat ${ord.order_code} tersimpan aman (Margin: ${liveMarginPct}%).`
-    );
-  };
 
   // --- MOV Live Computation ---
   const movMetrics = useMemo(() => {
@@ -631,310 +524,9 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* ================= SUBTAB 2: HPP PRIVAT (TIER 3 ISOLATION) ================= */}
+      {/* ================= SUBTAB 2: HPP PRIVAT ================= */}
       {subtab === 'margin' && (
-        <div className="space-y-4">
-          {user.role === 'PERAJIN' && user.workshop_id ? (
-            <>
-              <div className="rounded-2xl border border-emerald-300 bg-emerald-950 p-4 text-white shadow-sm">
-                <div className="flex items-start gap-3">
-                  <div className="rounded-xl bg-emerald-800/80 p-2.5">
-                    <Lock className="h-5 w-5 text-amber-300" />
-                  </div>
-                  <div className="flex-1">
-                    <span className="rounded-full bg-emerald-800 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-100 uppercase">
-                      Isolasi Data Tier 3 · Pemilik Bengkel Saja
-                    </span>
-                    <h2 className="mt-1 text-base font-bold">
-                      Kalkulator HPP &amp; Margin Privat — {user.organization}
-                    </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-emerald-100/90">
-                      Hanya <strong>{user.name}</strong> yang dapat melihat dan mengubah rincian
-                      biaya bahan, tenaga kerja, serta margin bersih di bawah ini. Eksportir, Admin
-                      Koperasi, Dinas, maupun bengkel lain menerima <strong>0 data</strong>.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-stone-900">
-                  Catatan Margin Pesanan ({myPrivateCosts.length})
-                </h3>
-                {myOrders.length > 0 && (
-                  <button
-                    onClick={() => openHppEditorForOrder(myOrders[0].id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    Hitung / Ubah HPP
-                  </button>
-                )}
-              </div>
-
-              {/* Form Kalkulator HPP */}
-              {showHppForm && (
-                <form
-                  onSubmit={handleSavePrivateHpp}
-                  className="space-y-3 rounded-2xl border-2 border-emerald-700 bg-white p-4 shadow-md"
-                >
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-bold text-emerald-950">
-                      Kalkulator HPP Privat (Offline-Ready)
-                    </h4>
-                    <button
-                      type="button"
-                      onClick={() => setShowHppForm(false)}
-                      className="text-xs font-semibold text-stone-500 hover:text-stone-800"
-                    >
-                      Batal
-                    </button>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700">
-                      Pilih Pesanan Bengkel Anda
-                    </label>
-                    <select
-                      value={hppOrderId}
-                      onChange={(e) => openHppEditorForOrder(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs"
-                    >
-                      {myOrders.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.order_code} — {o.design_title} ({o.quantity} unit · Nilai{' '}
-                          {formatRupiah(o.agreed_price_total)})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-700">
-                        Biaya Bahan Baku (Rp)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step={100000}
-                        value={hppMaterial}
-                        onChange={(e) => setHppMaterial(Number(e.target.value))}
-                        className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-700">
-                        Biaya Tenaga Kerja / Tukang (Rp)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step={100000}
-                        value={hppLabor}
-                        onChange={(e) => setHppLabor(Number(e.target.value))}
-                        className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-700">
-                        Biaya Overhead &amp; Pengeringan (Rp)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step={100000}
-                        value={hppOverhead}
-                        onChange={(e) => setHppOverhead(Number(e.target.value))}
-                        className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-700">
-                        Nilai Kontrak / Pendapatan (Rp)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step={100000}
-                        value={hppRevenue}
-                        onChange={(e) => setHppRevenue(Number(e.target.value))}
-                        className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-stone-50 p-3 text-center">
-                    <div>
-                      <p className="text-[10px] text-stone-500">Total HPP</p>
-                      <p className="text-xs font-bold text-stone-900">
-                        {formatRupiah(liveTotalCost)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-stone-500">Laba Bersih</p>
-                      <p
-                        className={`text-xs font-bold ${
-                          liveNetProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                        }`}
-                      >
-                        {formatRupiah(liveNetProfit)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-stone-500">Margin Bersih</p>
-                      <p
-                        className={`text-sm font-extrabold ${
-                          liveMarginPct >= 18
-                            ? 'text-emerald-700'
-                            : liveMarginPct >= 16
-                            ? 'text-amber-700'
-                            : 'text-rose-700'
-                        }`}
-                      >
-                        {liveMarginPct}%
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-800 py-2.5 text-xs font-bold text-white hover:bg-emerald-900"
-                  >
-                    <Save className="h-4 w-4" />
-                    Simpan ke Brankas Privat Tier 3
-                  </button>
-                </form>
-              )}
-
-              {/* Existing Private Cost Cards */}
-              <div className="space-y-3">
-                {myPrivateCosts.map((c) => {
-                  const totalHpp = c.material_cost + c.labor_cost + c.overhead_cost;
-                  const netProfit = c.revenue_received - totalHpp;
-                  return (
-                    <div
-                      key={c.id}
-                      className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-emerald-900">
-                              {c.order_code}
-                            </span>
-                            {c.sync_status === 'PENDING' && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-                                <CloudOff className="h-3 w-3" /> Pending Sync
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-stone-500">
-                            Pendapatan Kontrak: <strong>{formatRupiah(c.revenue_received)}</strong>
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <span
-                            className={`inline-block rounded-xl px-2.5 py-1 text-sm font-extrabold ${
-                              c.net_margin_pct >= 18
-                                ? 'bg-emerald-100 text-emerald-900'
-                                : c.net_margin_pct >= 16
-                                ? 'bg-amber-100 text-amber-900'
-                                : 'bg-rose-100 text-rose-800'
-                            }`}
-                          >
-                            Margin {c.net_margin_pct}%
-                          </span>
-                          <p className="mt-0.5 text-[10px] text-stone-500">Target MOV: 18%</p>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-stone-50 p-2.5 text-xs sm:grid-cols-4">
-                        <div>
-                          <span className="text-[10px] text-stone-500">Bahan Baku</span>
-                          <p className="font-semibold text-stone-800">
-                            {formatRupiah(c.material_cost)}
-                          </p>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-stone-500">Tenaga Kerja</span>
-                          <p className="font-semibold text-stone-800">
-                            {formatRupiah(c.labor_cost)}
-                          </p>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-stone-500">Overhead</span>
-                          <p className="font-semibold text-stone-800">
-                            {formatRupiah(c.overhead_cost)}
-                          </p>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-stone-500">Laba Bersih</span>
-                          <p className="font-bold text-emerald-800">{formatRupiah(netProfit)}</p>
-                        </div>
-                      </div>
-
-                      <div className="mt-2.5 flex justify-end">
-                        <button
-                          onClick={() => openHppEditorForOrder(c.order_id)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100"
-                        >
-                          <Edit3 className="h-3 w-3" /> Edit Rincian HPP
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs text-stone-600">
-                Data HPP dan margin di halaman ini hanya dapat diakses oleh akun pemilik <strong>{user.organization}</strong>.
-              </div>
-            </>
-          ) : (
-            /* TIER 3 PRIVACY SHIELD FOR NON-PERAJIN ROLES */
-            <div className="rounded-2xl border-2 border-rose-200 bg-white p-6 text-center shadow-sm">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-700">
-                <ShieldOff className="h-7 w-7" />
-              </div>
-              <span className="mt-3 inline-block rounded-full bg-rose-100 px-3 py-0.5 text-[11px] font-bold text-rose-800">
-                PERISAI ISOLASI DATA TIER 3 — AKSES DITOLAK
-              </span>
-              <h2 className="mt-2 text-lg font-bold text-stone-900">
-                Rincian HPP &amp; Margin Bengkel Terkunci untuk {ROLE_LABELS[user.role]}
-              </h2>
-              <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-stone-600">
-                Anda saat ini login sebagai <strong>{user.name}</strong> ({user.organization}).
-                Sesuai arsitektur <strong>Data Tiering 3-Lapis</strong> pada System Design
-                KriyaEkspor, data biaya bahan baku, upah tukang, dan margin bersih perajin hanya
-                dapat diakses oleh <strong>pemilik bengkel terkait</strong>.
-              </p>
-
-              <div className="mx-auto mt-4 max-w-md rounded-xl border border-stone-200 bg-stone-50 p-3 text-left font-mono text-[11px] text-stone-700">
-                <div>rbacService.filterPrivateCostsForUser(user, allCosts)</div>
-                <div className="mt-1 text-emerald-800">
-                  &rarr; Result: <strong>0 records returned (0% leakage)</strong>
-                </div>
-                <div className="text-stone-500">
-                  Total catatan terenkripsi di DB: {allPrivateCosts.length} (terisolasi dari peran{' '}
-                  {user.role})
-                </div>
-              </div>
-
-              <div className="mx-auto mt-4 max-w-lg rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
-                <strong>Catatan Tata Kelola:</strong> Untuk evaluasi KPI proyek, Dinas &amp;
-                Konsorsium hanya menerima angka <strong>Median Margin Anonim</strong> pada tab{' '}
-                <button
-                  onClick={() => setSubtab('mov')}
-                  className="font-bold underline hover:text-emerald-700"
-                >
-                  Dashboard MOV
-                </button>{' '}
-                tanpa pernah menampilkan nama bengkel atau rincian biayanya.
-              </div>
-            </div>
-          )}
-        </div>
+        <PrivateHppSection user={user} isOffline={isOffline} onNotify={onNotify} />
       )}
 
       {/* ================= SUBTAB 3: BENGKEL & KAPASITAS ================= */}

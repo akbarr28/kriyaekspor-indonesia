@@ -18,6 +18,7 @@ import { designsRouter } from './routes/designs';
 import { ordersRouter } from './routes/orders';
 import { batchesRouter } from './routes/batches';
 import { qcRouter } from './routes/qc';
+import { privateCostsRouter } from './routes/privateCosts';
 
 initSchema();
 seedServerDatabaseIfEmpty();
@@ -275,23 +276,8 @@ app.use('/api/batches', batchesRouter);
 // ================= QC INSPECTIONS ENDPOINTS (US-09) =================
 app.use('/api/qc', qcRouter);
 
-// Tier-3 Private Costs Direct Endpoint (strictly PERAJIN only — proves 403 for all other roles)
-app.get(
-  '/api/private-costs',
-  requireAuth,
-  requireRole('PERAJIN'),
-  (req: AuthenticatedRequest, res: Response) => {
-    const user = req.user!;
-    if (!user.workshop_id) {
-      res.status(403).json({ error: 'Akun perajin tidak terhubung ke bengkel.' });
-      return;
-    }
-    const rows = sqlite
-      .prepare('SELECT * FROM workshop_private_costs WHERE workshop_id = ? ORDER BY updated_at DESC')
-      .all(user.workshop_id);
-    res.json({ items: rows });
-  }
-);
+// Tier-3 Private Costs Router (strictly PERAJIN only — US-15)
+app.use('/api/private-costs', privateCostsRouter);
 
 // Immutable Audit Log Endpoint
 app.get('/api/audit-logs', requireAuth, (req: AuthenticatedRequest, res: Response) => {
