@@ -77,6 +77,8 @@ export const OrdersAndQcView: React.FC<Props> = ({
     (initialSubtab as 'list' | 'qc' | 'consolidation') || 'list'
   );
   const [locFilter, setLocFilter] = useState<'ALL' | PilotLocation>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'ACTIVE' | 'QC' | 'SHIPPED'>('ALL');
+  const [orderSearch, setOrderSearch] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState<string>('');
   const [showNewOrderForm, setShowNewOrderForm] = useState(false);
 
@@ -146,8 +148,25 @@ export const OrdersAndQcView: React.FC<Props> = ({
         )
       : orders;
 
-  const filteredOrders =
-    locFilter === 'ALL' ? scopedOrders : scopedOrders.filter((o) => o.location === locFilter);
+  const filteredOrders = scopedOrders.filter((o) => {
+    if (locFilter !== 'ALL' && o.location !== locFilter) return false;
+    if (statusFilter === 'OPEN' && !['PENAWARAN', 'NEGOSIASI'].includes(o.status)) return false;
+    if (
+      statusFilter === 'ACTIVE' &&
+      !['DITERIMA', 'BAHAN_SIAP', 'PRODUKSI', 'PENGERINGAN', 'REWORK'].includes(o.status)
+    )
+      return false;
+    if (statusFilter === 'QC' && !['SIAP_QC', 'LULUS_QC'].includes(o.status)) return false;
+    if (statusFilter === 'SHIPPED' && o.status !== 'TERKIRIM') return false;
+    const q = orderSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      o.order_code.toLowerCase().includes(q) ||
+      o.buyer_name.toLowerCase().includes(q) ||
+      o.design_title.toLowerCase().includes(q) ||
+      o.primary_workshop_name.toLowerCase().includes(q)
+    );
+  });
 
   const qcCandidateOrders = scopedOrders.filter(
     (o) => o.status === 'SIAP_QC' || o.status === 'REWORK' || o.status === 'PENGERINGAN'
@@ -429,41 +448,66 @@ export const OrdersAndQcView: React.FC<Props> = ({
       {/* TAB 1: PESANAN TERVERSI */}
       {subtab === 'list' && (
         <div className="space-y-3">
-          {user.role === 'EKSPORTIR' && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
-              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
-              <div>
-                <strong>Data Tiering Aktif (Portal Eksportir):</strong> Anda dapat memantau kapasitas, versi spesifikasi, status QC, dan status legalitas batch. Rincian <strong>HPP & biaya produksi bengkel (Tier 3)</strong> secara otomatis disaring demi privasi perajin.
+          {/* Search, Status Filter & Create Order */}
+          <div className="space-y-2.5 rounded-2xl border border-stone-200 bg-white p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <input
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                placeholder="Cari kode pesanan, pembeli, produk, atau bengkel..."
+                className="min-w-[200px] flex-1 rounded-xl border border-stone-300 px-3 py-1.5 text-xs focus:border-emerald-700 focus:outline-none"
+              />
+              {canCreateOrder(user) && (
+                <button
+                  onClick={() => setShowNewOrderForm((v) => !v)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-950"
+                >
+                  <FilePlus2 className="h-3.5 w-3.5" />
+                  Buat Pesanan (RFQ)
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    ['ALL', 'Semua'],
+                    ['OPEN', 'Penawaran'],
+                    ['ACTIVE', 'Produksi'],
+                    ['QC', 'QC'],
+                    ['SHIPPED', 'Terkirim'],
+                  ] as const
+                ).map(([k, label]) => (
+                  <button
+                    key={k}
+                    onClick={() => setStatusFilter(k)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                      statusFilter === k
+                        ? 'bg-emerald-900 text-white'
+                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {(['ALL', 'Jepara', 'Yogyakarta', 'Bali'] as const).map((loc) => (
+                  <button
+                    key={loc}
+                    onClick={() => setLocFilter(loc)}
+                    className={`rounded-lg px-2 py-1 text-[11px] font-medium ${
+                      locFilter === loc
+                        ? 'bg-stone-900 text-white'
+                        : 'border border-stone-200 bg-white text-stone-600'
+                    }`}
+                  >
+                    {loc === 'ALL' ? 'Semua Sentra' : loc}
+                  </button>
+                ))}
               </div>
             </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              {(['ALL', 'Jepara', 'Yogyakarta', 'Bali'] as const).map((loc) => (
-                <button
-                  key={loc}
-                  onClick={() => setLocFilter(loc)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium ${
-                    locFilter === loc
-                      ? 'bg-stone-900 text-white'
-                      : 'border border-stone-200 bg-white text-stone-600'
-                  }`}
-                >
-                  {loc === 'ALL' ? 'Semua Lokasi' : loc}
-                </button>
-              ))}
-            </div>
-
-            {canCreateOrder(user) && (
-              <button
-                onClick={() => setShowNewOrderForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
-              >
-                <FilePlus2 className="h-3.5 w-3.5" />
-                Buat Pesanan Baru
-              </button>
-            )}
           </div>
 
           {showNewOrderForm && (
@@ -624,6 +668,12 @@ export const OrdersAndQcView: React.FC<Props> = ({
           <div className="space-y-3">
             {filteredOrders.map((order) => {
               const linkedBatch = batches.find((b) => b.id === order.batch_id);
+              const linkedWorkshop = workshops.find((w) => w.id === order.primary_workshop_id);
+              const linkedConsol = order.consolidation_id
+                ? consolidations.find((c) => c.id === order.consolidation_id)
+                : undefined;
+              const orderQcs = inspections.filter((q) => q.order_id === order.id);
+              const latestQc = orderQcs[0];
               const latestRev = order.spec_revisions[order.spec_revisions.length - 1];
               const needsSpecApproval = latestRev && !latestRev.artisan_approved;
               const nextStatus = ORDER_STATUS_NEXT[order.status];
@@ -692,9 +742,35 @@ export const OrdersAndQcView: React.FC<Props> = ({
                       <PackageCheck className="h-3 w-3" />
                       Batch {order.batch_code}: {linkedBatch?.verification_status.replace('_', ' ')}
                     </span>
-                    {user.role === 'EKSPORTIR' && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-slate-600">
-                        <Lock className="h-3 w-3" /> HPP Bengkel: Terisolasi (Tier 3)
+                    {latestQc && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium ${
+                          latestQc.passed
+                            ? 'bg-emerald-50 text-emerald-800'
+                            : 'bg-rose-50 text-rose-800'
+                        }`}
+                      >
+                        <ClipboardCheck className="h-3 w-3" />
+                        QC #{latestQc.attempt_no}: {latestQc.passed ? 'Lulus' : 'Rework'} (KA{' '}
+                        {latestQc.moisture_reading_pct}%)
+                      </span>
+                    )}
+                    {linkedConsol && (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-1 font-medium text-sky-900">
+                        <Truck className="h-3 w-3" />
+                        {linkedConsol.consolidation_code} ({linkedConsol.status})
+                      </span>
+                    )}
+                    {user.role === 'EKSPORTIR' && linkedWorkshop && (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2 py-1 text-stone-700">
+                        Sisa kapasitas bengkel:{' '}
+                        <strong>
+                          {Math.max(
+                            0,
+                            linkedWorkshop.weekly_capacity_units - linkedWorkshop.used_capacity_units
+                          )}
+                          /{linkedWorkshop.weekly_capacity_units} unit
+                        </strong>
                       </span>
                     )}
                   </div>
