@@ -14,6 +14,7 @@ import {
   requireRole,
 } from './auth';
 import { workshopsRouter } from './routes/workshops';
+import { designsRouter } from './routes/designs';
 
 initSchema();
 seedServerDatabaseIfEmpty();
@@ -258,6 +259,9 @@ app.get('/api/auth/me', requireAuth, handleGetMe);
 
 // ================= WORKSHOPS ENDPOINTS (US-01) =================
 app.use('/api/workshops', workshopsRouter);
+
+// ================= DESIGNS ENDPOINTS (US-02 & US-03) =================
+app.use('/api/designs', designsRouter);
 
 // Tier-3 Private Costs Direct Endpoint (strictly PERAJIN only — proves 403 for all other roles)
 app.get(
