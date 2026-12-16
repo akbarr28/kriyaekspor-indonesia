@@ -4,25 +4,27 @@ import {
   AlertTriangle,
   CheckCircle2,
   CloudOff,
+  ExternalLink,
+  Eye,
   FileCheck2,
   Fingerprint,
   HeartHandshake,
   Lock,
   PlusCircle,
-  ShieldAlert,
   ShieldCheck,
   Upload,
+  X,
 } from 'lucide-react';
 import { db } from '../db/database';
 import {
   createBatchRecord,
   createSupplierRecord,
   reviseBatchDocumentRecord,
+  submitOfficialVerificationRecord,
   updateSupplierClinicRecord,
 } from '../services/batchService';
-import { computeSha256Hex, generateUuid } from '../services/cryptoService';
+import { computeSha256Hex } from '../services/cryptoService';
 import { canCreateMaterialBatch, canVerifyMaterialBatch } from '../services/rbacService';
-import { recordAuditLog } from '../services/syncService';
 import type { MaterialBatch, PilotLocation, UserAccount, VerificationStatus } from '../types';
 
 interface Props {
@@ -74,6 +76,8 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
   const [editingClinicId, setEditingClinicId] = useState<string | null>(null);
   const [editClinicDate, setEditClinicDate] = useState('');
   const [editGraceDate, setEditGraceDate] = useState('');
+  const [previewDocBatch, setPreviewDocBatch] = useState<MaterialBatch | null>(null);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
 
   const batches =
     useLiveQuery(() => db.material_batches.orderBy('created_at').reverse().toArray(), []) ?? [];
@@ -158,42 +162,21 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
     decision: 'SAH' | 'REVISI' | 'DITOLAK'
   ) => {
     if (!canVerifyMaterialBatch(user)) return;
-    const now = new Date().toISOString();
-    const notes =
-      verifierNoteMap[batch.id]?.trim() ||
-      (decision === 'SAH'
-        ? 'Dokumen legalitas asal bahan & SHA-256 tervalidasi sah oleh Lembaga Verifikasi.'
-        : decision === 'REVISI'
-        ? 'Mohon lengkapi lampiran nota angkutan pada Klinik Dokumen.'
-        : 'Dokumen tidak memenuhi persyaratan legalitas.');
-
-    await db.material_batches.update(batch.id, {
-      verification_status: decision,
-      verifier_notes: notes,
-      verified_by: `${user.name} (${user.organization})`,
-      verified_at: now,
-    });
-
-    await db.verification_records.add({
-      id: generateUuid(),
-      batch_id: batch.id,
-      batch_code: batch.batch_code,
-      verifier_id: user.id,
-      verifier_name: `${user.name} (${user.organization})`,
-      decision,
-      notes,
-      verified_at: now,
-    });
-
-    await recordAuditLog({
-      user,
-      action: 'VERIFY_BATCH',
-      target_entity: 'material_batches',
-      target_id: batch.batch_code,
-      summary: `Keputusan resmi Lembaga Verifikasi untuk ${batch.batch_code}: ${decision}. Catatan: ${notes}`,
-    });
-
-    onNotify(`Keputusan resmi Lembaga Verifikasi tersimpan: ${batch.batch_code} → ${decision}.`);
+    const notes = verifierNoteMap[batch.id]?.trim() || '';
+    if ((decision === 'REVISI' || decision === 'DITOLAK') && !notes) {
+      onNotify(`Tuliskan catatan alasan terlebih dahulu sebelum menetapkan ${decision}.`);
+      return;
+    }
+    setVerifyingId(batch.id);
+    try {
+      const res = await submitOfficialVerificationRecord(batch.id, decision, notes);
+      setVerifierNoteMap((prev) => ({ ...prev, [batch.id]: '' }));
+      onNotify(`Keputusan resmi Lembaga Verifikasi tersimpan: ${res.item.batch_code} → ${decision}.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal menyimpan keputusan verifikasi.');
+    } finally {
+      setVerifyingId(null);
+    }
   };
 
   const handleCompleteClinicDoc = async (supplierIdTarget: string, docName: string) => {
@@ -488,6 +471,15 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                   <div className="text-right text-[11px] text-stone-500">
                     <p className="font-medium text-stone-700">{b.doc_filename}</p>
                     <p>{b.created_at.slice(0, 10)}</p>
+                    {b.doc_file_url && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewDocBatch(b)}
+                        className="mt-1 inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                      >
+                        <Eye className="h-3 w-3" /> Lihat Dokumen
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -528,8 +520,8 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                     </div>
                   )}
 
-                {/* Exclusive Verification Actions for VERIFIER */}
-                {b.verification_status !== 'SAH' && (
+                {/* Exclusive Verification Actions for VERIFIER (locked once SAH or DITOLAK) */}
+                {b.verification_status !== 'SAH' && b.verification_status !== 'DITOLAK' && (
                   <div className="mt-3 border-t border-stone-100 pt-3">
                     {canVerifyMaterialBatch(user) ? (
                       <div className="space-y-2">
@@ -538,26 +530,29 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                           onChange={(e) =>
                             setVerifierNoteMap((prev) => ({ ...prev, [b.id]: e.target.value }))
                           }
-                          placeholder="Catatan audit resmi Lembaga Verifikasi (opsional)..."
+                          placeholder="Catatan audit resmi (wajib untuk REVISI / DITOLAK)..."
                           className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
                         />
                         <div className="flex flex-wrap gap-2">
                           <button
+                            disabled={verifyingId === b.id}
                             onClick={() => handleOfficialVerify(b, 'SAH')}
-                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-900"
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-900 disabled:opacity-60"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             Sahkan Batch (SAH)
                           </button>
                           <button
+                            disabled={verifyingId === b.id}
                             onClick={() => handleOfficialVerify(b, 'REVISI')}
-                            className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                            className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
                           >
                             Minta Revisi
                           </button>
                           <button
+                            disabled={verifyingId === b.id}
                             onClick={() => handleOfficialVerify(b, 'DITOLAK')}
-                            className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                            className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-60"
                           >
                             Tolak
                           </button>
@@ -566,7 +561,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                     ) : (
                       <div className="inline-flex items-center gap-1.5 rounded-lg bg-stone-100 px-2.5 py-1.5 text-[11px] font-medium text-stone-500">
                         <Lock className="h-3.5 w-3.5" />
-                        Tombol pengesahan terkunci — hanya dapat dilakukan oleh akun Lembaga Verifikasi (Ibu Ratna).
+                        Pengesahan legalitas hanya dapat dilakukan oleh Lembaga Verifikasi.
                       </div>
                     )}
                   </div>
@@ -836,6 +831,53 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
               </div>
             </div>
           ))}
+        </div>
+      )}
+      {/* Document Preview Modal (US-08) */}
+      {previewDocBatch && previewDocBatch.doc_file_url && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
+              <div>
+                <h3 className="text-sm font-bold text-stone-900">
+                  Dokumen Legalitas — {previewDocBatch.batch_code}
+                </h3>
+                <p className="text-[11px] text-stone-500">{previewDocBatch.doc_filename}</p>
+              </div>
+              <button
+                onClick={() => setPreviewDocBatch(null)}
+                className="rounded-lg p-1 text-stone-500 hover:bg-stone-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="max-h-[70vh] overflow-auto bg-stone-100 p-4 text-center">
+              {previewDocBatch.doc_file_url.toLowerCase().endsWith('.pdf') ? (
+                <div className="space-y-3 py-6">
+                  <p className="text-xs text-stone-600">
+                    Berkas berformat PDF siap diperiksa pada tab baru.
+                  </p>
+                  <a
+                    href={previewDocBatch.doc_file_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-900 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-950"
+                  >
+                    <ExternalLink className="h-4 w-4" /> Buka Dokumen PDF
+                  </a>
+                </div>
+              ) : (
+                <img
+                  src={previewDocBatch.doc_file_url}
+                  alt={previewDocBatch.doc_filename}
+                  className="mx-auto max-h-[60vh] rounded-xl object-contain"
+                />
+              )}
+            </div>
+            <div className="border-t border-stone-200 bg-stone-50 px-4 py-2.5 font-mono text-[10px] text-stone-600">
+              SHA-256: {previewDocBatch.doc_sha256_hash}
+            </div>
+          </div>
         </div>
       )}
     </div>

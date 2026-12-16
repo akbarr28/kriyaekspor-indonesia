@@ -1,5 +1,12 @@
 import { db } from '../db/database';
-import type { MaterialBatch, PilotLocation, Supplier, UserAccount, VerificationStatus } from '../types';
+import type {
+  MaterialBatch,
+  PilotLocation,
+  Supplier,
+  UserAccount,
+  VerificationRecord,
+  VerificationStatus,
+} from '../types';
 import { ApiError, apiRequest, uploadFileToServer } from './apiClient';
 import { computeSha256Hex, generateUuid } from './cryptoService';
 import { enqueueOfflineMutation, pullSnapshotFromServer, recordAuditLog } from './syncService';
@@ -268,6 +275,24 @@ export async function updateSupplierClinicRecord(
     }
   );
   await db.suppliers.put(resp.item);
+  await pullSnapshotFromServer();
+  return resp;
+}
+
+export async function submitOfficialVerificationRecord(
+  batchId: string,
+  decision: 'SAH' | 'REVISI' | 'DITOLAK',
+  notes: string
+): Promise<{ item: MaterialBatch; record: VerificationRecord }> {
+  const resp = await apiRequest<{ item: MaterialBatch; record: VerificationRecord }>(
+    `/api/batches/${batchId}/verify`,
+    {
+      method: 'POST',
+      body: { decision, notes },
+    }
+  );
+  await db.material_batches.put(resp.item);
+  await db.verification_records.put(resp.record);
   await pullSnapshotFromServer();
   return resp;
 }

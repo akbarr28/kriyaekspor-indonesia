@@ -437,3 +437,89 @@ batchesRouter.patch(
     res.json({ item: formatSupplier(updated), promoted_batches: promotedCount });
   }
 );
+
+// US-08: Exclusive official verification by VERIFIER role (immutable once SAH or DITOLAK)
+batchesRouter.post(
+  '/:id/verify',
+  requireAuth,
+  requireRole('VERIFIER'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const batchId = String(req.params.id);
+    const decision = String(req.body?.decision || '').toUpperCase();
+    const notes = String(req.body?.notes || '').trim();
+
+    if (!['SAH', 'REVISI', 'DITOLAK'].includes(decision)) {
+      res.status(400).json({ error: 'Keputusan resmi harus SAH, REVISI, atau DITOLAK.' });
+      return;
+    }
+
+    const batch = sqlite
+      .prepare('SELECT * FROM material_batches WHERE id = ?')
+      .get(batchId) as Record<string, unknown> | undefined;
+    if (!batch) {
+      res.status(404).json({ error: 'Batch bahan tidak ditemukan.' });
+      return;
+    }
+
+    if (batch.verification_status === 'SAH' || batch.verification_status === 'DITOLAK') {
+      res.status(409).json({
+        error: `Keputusan final (${batch.verification_status}) untuk batch ${batch.batch_code} bersifat permanen dan tidak dapat diubah.`,
+      });
+      return;
+    }
+
+    if ((decision === 'REVISI' || decision === 'DITOLAK') && !notes) {
+      res.status(400).json({ error: 'Catatan alasan wajib diisi untuk keputusan REVISI atau DITOLAK.' });
+      return;
+    }
+
+    const finalNotes =
+      notes || 'Dokumen legalitas asal bahan dan sidik jari SHA-256 tervalidasi sah.';
+    const now = new Date().toISOString();
+    const verifierLabel = `${user.name} (${user.organization})`;
+    const recordId = `vrf-${crypto.randomBytes(4).toString('hex')}`;
+
+    sqlite
+      .prepare(
+        `UPDATE material_batches SET
+          verification_status = ?, verifier_notes = ?, verified_by = ?, verified_at = ?,
+          version = version + 1, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(decision, finalNotes, verifierLabel, now, now, batchId);
+
+    sqlite
+      .prepare(
+        `INSERT INTO verification_records (id, batch_id, batch_code, verifier_id, verifier_name, decision, notes, verified_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        recordId,
+        batchId,
+        String(batch.batch_code),
+        user.id,
+        verifierLabel,
+        decision,
+        finalNotes,
+        now
+      );
+
+    recordServerAudit({
+      actor_id: user.id,
+      actor_name: user.name,
+      actor_role: user.role,
+      action: 'VERIFY_BATCH',
+      target_entity: 'material_batches',
+      target_id: String(batch.batch_code),
+      summary: `Keputusan resmi Lembaga Verifikasi untuk ${batch.batch_code}: ${decision}. Catatan: ${finalNotes}`,
+    });
+
+    const updatedBatch = sqlite
+      .prepare('SELECT * FROM material_batches WHERE id = ?')
+      .get(batchId) as Record<string, unknown>;
+    const record = sqlite.prepare('SELECT * FROM verification_records WHERE id = ?').get(recordId);
+
+    res.json({ item: formatBatch(updatedBatch), record });
+  }
+);
