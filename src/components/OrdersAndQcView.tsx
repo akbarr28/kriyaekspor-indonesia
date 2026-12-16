@@ -1,0 +1,1125 @@
+import React, { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  CloudOff,
+  FilePlus2,
+  GitBranch,
+  Lock,
+  PackageCheck,
+  Plus,
+  Split,
+  Truck,
+  XCircle,
+} from 'lucide-react';
+import { db } from '../db/database';
+import { generateUuid } from '../services/cryptoService';
+import {
+  canCreateOrder,
+  canManageWorkAllocationAndConsolidation,
+  canSubmitQc,
+  formatRupiah,
+} from '../services/rbacService';
+import { enqueueOfflineMutation, recordAuditLog } from '../services/syncService';
+import type { Order, OrderStatus, PilotLocation, UserAccount } from '../types';
+
+interface Props {
+  user: UserAccount;
+  isOffline: boolean;
+  initialSubtab?: string;
+  onNotify: (msg: string) => void;
+}
+
+const ORDER_STATUS_NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
+  PENAWARAN: 'DITERIMA',
+  DITERIMA: 'PRODUKSI',
+  PRODUKSI: 'PENGERINGAN',
+  PENGERINGAN: 'SIAP_QC',
+};
+
+const STATUS_BADGE: Record<OrderStatus, string> = {
+  PENAWARAN: 'bg-stone-100 text-stone-700',
+  DITERIMA: 'bg-sky-100 text-sky-800',
+  PRODUKSI: 'bg-indigo-100 text-indigo-800',
+  PENGERINGAN: 'bg-amber-100 text-amber-900',
+  SIAP_QC: 'bg-orange-100 text-orange-900 ring-1 ring-orange-300',
+  LULUS_QC: 'bg-emerald-100 text-emerald-900 ring-1 ring-emerald-300',
+  TERKIRIM: 'bg-emerald-800 text-white',
+};
+
+export const OrdersAndQcView: React.FC<Props> = ({
+  user,
+  isOffline,
+  initialSubtab,
+  onNotify,
+}) => {
+  const [subtab, setSubtab] = useState<'list' | 'qc' | 'consolidation'>(
+    (initialSubtab as 'list' | 'qc' | 'consolidation') || 'list'
+  );
+  const [locFilter, setLocFilter] = useState<'ALL' | PilotLocation>('ALL');
+  const [selectedOrderId, setSelectedOrderId] = useState<string>('');
+  const [showNewOrderForm, setShowNewOrderForm] = useState(false);
+
+  // Spec revision state
+  const [revisionOrderId, setRevisionOrderId] = useState<string | null>(null);
+  const [revisionNote, setRevisionNote] = useState('');
+
+  // New Order form state
+  const [buyerName, setBuyerName] = useState('Scandi Craft AB');
+  const [buyerCountry, setBuyerCountry] = useState('Swedia');
+  const [isNewBuyer, setIsNewBuyer] = useState(true);
+  const [designId, setDesignId] = useState('dsn-001');
+  const [workshopId, setWorkshopId] = useState('ws-jepara-1');
+  const [batchId, setBatchId] = useState('bch-001');
+  const [quantity, setQuantity] = useState(18);
+  const [agreedPrice, setAgreedPrice] = useState(31500000);
+
+  // QC Checklist form state
+  const [qcOrderId, setQcOrderId] = useState<string>('ord-004');
+  const [chkDim, setChkDim] = useState(true);
+  const [chkMoist, setChkMoist] = useState(true);
+  const [moistureVal, setMoistureVal] = useState('11.4');
+  const [chkFinish, setChkFinish] = useState(true);
+  const [chkSpec, setChkSpec] = useState(true);
+  const [qcNotes, setQcNotes] = useState('Dimensi presisi, kadar air memenuhi standar ekspor (≤12%), finishing rata.');
+
+  // Consolidation form state
+  const [consolHub, setConsolHub] = useState<PilotLocation>('Jepara');
+  const [selectedConsolOrders, setSelectedConsolOrders] = useState<string[]>([]);
+
+  // Work allocation state
+  const [allocOrderId, setAllocOrderId] = useState('ord-005');
+  const [allocWorkshopId, setAllocWorkshopId] = useState('ws-jepara-2');
+  const [allocQty, setAllocQty] = useState(10);
+
+  const orders = useLiveQuery(() => db.orders.orderBy('order_code').reverse().toArray(), []) ?? [];
+  const workshops = useLiveQuery(() => db.workshops.toArray(), []) ?? [];
+  const designs = useLiveQuery(() => db.designs.toArray(), []) ?? [];
+  const batches = useLiveQuery(() => db.material_batches.toArray(), []) ?? [];
+  const inspections =
+    useLiveQuery(() => db.qc_inspections.orderBy('inspected_at').reverse().toArray(), []) ?? [];
+  const allocations = useLiveQuery(() => db.work_allocations.toArray(), []) ?? [];
+  const consolidations =
+    useLiveQuery(() => db.shipment_consolidations.orderBy('created_at').reverse().toArray(), []) ??
+    [];
+
+  const filteredOrders =
+    locFilter === 'ALL' ? orders : orders.filter((o) => o.location === locFilter);
+
+  const qcCandidateOrders = orders.filter(
+    (o) => o.status === 'SIAP_QC' || o.status === 'PENGERINGAN' || o.status === 'PRODUKSI'
+  );
+
+  const eligibleForConsolidation = orders.filter((o) => {
+    if (o.status !== 'LULUS_QC' || o.consolidation_id) return false;
+    const b = batches.find((bt) => bt.id === o.batch_id);
+    return b && (b.verification_status === 'SAH' || b.verification_status === 'TERVERIFIKASI_BERTAHAP');
+  });
+
+  const handleAdvanceStatus = async (order: Order) => {
+    const next = ORDER_STATUS_NEXT[order.status];
+    if (!next) return;
+    const now = new Date().toISOString();
+    const syncStatus = await enqueueOfflineMutation({
+      entity: 'orders',
+      entity_id: order.id,
+      operation: 'UPDATE',
+      summary: `Update status ${order.order_code}: ${order.status} → ${next}`,
+      payload: { status: next },
+      isOffline,
+    });
+    await db.orders.update(order.id, { status: next, sync_status: syncStatus, updated_at: now });
+    if (order.primary_workshop_id) {
+      await db.workshops.update(order.primary_workshop_id, { is_active_30d: true, updated_at: now });
+    }
+    onNotify(
+      isOffline
+        ? `Status ${order.order_code} → ${next} tersimpan OFFLINE (antrean sync).`
+        : `Status ${order.order_code} diperbarui menjadi ${next.replace('_', ' ')}.`
+    );
+  };
+
+  const handleAddSpecRevision = async (order: Order) => {
+    if (!revisionNote.trim()) return;
+    const nextVer = order.spec_version + 1;
+    const now = new Date().toISOString();
+    const updatedRevs = [
+      ...order.spec_revisions,
+      {
+        version_no: nextVer,
+        change_summary: revisionNote.trim(),
+        changed_by: `${user.name} (${user.role})`,
+        artisan_approved: false,
+        created_at: now,
+      },
+    ];
+    const syncStatus = await enqueueOfflineMutation({
+      entity: 'orders',
+      entity_id: order.id,
+      operation: 'UPDATE',
+      summary: `Revisi spesifikasi ${order.order_code} ke v${nextVer}`,
+      payload: { spec_version: nextVer, spec_revisions: updatedRevs },
+      isOffline,
+    });
+    await db.orders.update(order.id, {
+      spec_version: nextVer,
+      spec_revisions: updatedRevs,
+      sync_status: syncStatus,
+      updated_at: now,
+    });
+    await recordAuditLog({
+      user,
+      action: 'UPDATE_SPEC',
+      target_entity: 'orders',
+      target_id: order.order_code,
+      summary: `Menerbitkan spesifikasi v${nextVer} untuk ${order.order_code}: ${revisionNote.trim()}`,
+    });
+    setRevisionOrderId(null);
+    setRevisionNote('');
+    onNotify(`Spesifikasi ${order.order_code} diperbarui ke v${nextVer} (menunggu persetujuan perajin).`);
+  };
+
+  const handleApproveSpec = async (order: Order) => {
+    const now = new Date().toISOString();
+    const updatedRevs = order.spec_revisions.map((r) => ({ ...r, artisan_approved: true }));
+    const syncStatus = await enqueueOfflineMutation({
+      entity: 'orders',
+      entity_id: order.id,
+      operation: 'UPDATE',
+      summary: `Perajin menyetujui spesifikasi v${order.spec_version} (${order.order_code})`,
+      payload: { spec_revisions: updatedRevs },
+      isOffline,
+    });
+    await db.orders.update(order.id, {
+      spec_revisions: updatedRevs,
+      sync_status: syncStatus,
+      updated_at: now,
+    });
+    await recordAuditLog({
+      user,
+      action: 'APPROVE_SPEC',
+      target_entity: 'orders',
+      target_id: order.order_code,
+      summary: `Perajin menyetujui perubahan spesifikasi v${order.spec_version}.`,
+    });
+    onNotify(`Spesifikasi v${order.spec_version} untuk ${order.order_code} resmi disetujui.`);
+  };
+
+  const handleCreateOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ws = workshops.find((w) => w.id === workshopId);
+    const dsn = designs.find((d) => d.id === designId);
+    const bch = batches.find((b) => b.id === batchId);
+    if (!ws || !dsn || !bch) return;
+
+    const id = generateUuid();
+    const orderCode = `ORD-2026-0${orders.length + 1}`.replace('010', '10');
+    const now = new Date().toISOString();
+    const newOrder: Order = {
+      id,
+      order_code: orderCode,
+      exporter_id: user.id,
+      exporter_name: user.organization,
+      buyer_name: buyerName,
+      buyer_country: buyerCountry,
+      is_new_buyer_12m: isNewBuyer,
+      design_id: dsn.id,
+      design_title: dsn.title,
+      primary_workshop_id: ws.id,
+      primary_workshop_name: ws.name,
+      location: ws.location,
+      batch_id: bch.id,
+      batch_code: bch.batch_code,
+      quantity,
+      spec_version: 1,
+      spec_revisions: [
+        {
+          version_no: 1,
+          change_summary: `Pesanan awal ${quantity} unit (${dsn.title}) menggunakan batch ${bch.batch_code}.`,
+          changed_by: `${user.name} (${user.role})`,
+          artisan_approved: true,
+          created_at: now,
+        },
+      ],
+      agreed_price_total: agreedPrice,
+      status: 'DITERIMA',
+      drying_days_required: 12,
+      lead_time_days: 29,
+      ordered_at: now.slice(0, 10),
+      target_ship_date: '2027-01-16',
+      sync_status: isOffline ? 'PENDING' : 'SYNCED',
+      updated_at: now,
+    };
+
+    const syncStatus = await enqueueOfflineMutation({
+      entity: 'orders',
+      entity_id: id,
+      operation: 'CREATE',
+      summary: `Pesanan baru ${orderCode} (${quantity} unit, ${ws.name})`,
+      payload: newOrder,
+      isOffline,
+    });
+    newOrder.sync_status = syncStatus;
+    await db.orders.add(newOrder);
+    await db.workshops.update(ws.id, {
+      used_capacity_units: Math.min(ws.weekly_capacity_units, ws.used_capacity_units + quantity),
+      has_new_buyer_12m: ws.has_new_buyer_12m || isNewBuyer,
+      is_active_30d: true,
+      updated_at: now,
+    });
+    await recordAuditLog({
+      user,
+      action: 'CREATE_ORDER',
+      target_entity: 'orders',
+      target_id: orderCode,
+      summary: `Membuat pesanan ekspor ${orderCode} (${buyerName}, ${quantity} unit).`,
+    });
+    setShowNewOrderForm(false);
+    onNotify(`Pesanan ${orderCode} berhasil dibuat dan kuota kapasitas bengkel terupdate.`);
+  };
+
+  const handleSubmitQc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetOrder = orders.find((o) => o.id === qcOrderId);
+    if (!targetOrder) return;
+
+    const prevAttempts = inspections.filter((i) => i.order_id === targetOrder.id).length;
+    const moistureNum = parseFloat(moistureVal) || 12.0;
+    const moisturePass = chkMoist && moistureNum <= 12.5;
+    const passed = chkDim && moisturePass && chkFinish && chkSpec;
+    const id = generateUuid();
+    const now = new Date().toISOString();
+
+    const record = {
+      id,
+      order_id: targetOrder.id,
+      order_code: targetOrder.order_code,
+      workshop_id: targetOrder.primary_workshop_id,
+      location: targetOrder.location,
+      attempt_no: prevAttempts + 1,
+      check_dimension: chkDim,
+      check_moisture_ok: moisturePass,
+      moisture_reading_pct: moistureNum,
+      check_finishing: chkFinish,
+      check_spec_match: chkSpec,
+      passed,
+      notes: qcNotes.trim() || (passed ? 'Memenuhi seluruh standar mutu ekspor.' : 'Perlu perbaikan.'),
+      inspector_id: user.id,
+      inspector_name: `${user.name} (${user.role})`,
+      sync_status: isOffline ? ('PENDING' as const) : ('SYNCED' as const),
+      inspected_at: now,
+    };
+
+    const syncStatus = await enqueueOfflineMutation({
+      entity: 'qc_inspections',
+      entity_id: id,
+      operation: 'CREATE',
+      summary: `Checklist QC #${record.attempt_no} ${targetOrder.order_code} (${passed ? 'LULUS' : 'REWORK'})`,
+      payload: record,
+      isOffline,
+    });
+    record.sync_status = syncStatus;
+    await db.qc_inspections.add(record);
+
+    const newOrderStatus: OrderStatus = passed ? 'LULUS_QC' : 'PRODUKSI';
+    await db.orders.update(targetOrder.id, {
+      status: newOrderStatus,
+      sync_status: syncStatus,
+      updated_at: now,
+    });
+    await db.workshops.update(targetOrder.primary_workshop_id, {
+      is_active_30d: true,
+      updated_at: now,
+    });
+
+    await recordAuditLog({
+      user,
+      action: 'QC_SUBMIT',
+      target_entity: 'orders',
+      target_id: targetOrder.order_code,
+      summary: `Inspeksi QC #${record.attempt_no} ${passed ? 'LULUS' : 'REWORK'} (kadar air ${moistureNum}%) ${
+        isOffline ? '[OFFLINE]' : '[ONLINE]'
+      }.`,
+    });
+
+    onNotify(
+      isOffline
+        ? `Checklist QC ${targetOrder.order_code} (${passed ? 'LULUS' : 'REWORK'}) tersimpan OFFLINE ke IndexedDB!`
+        : `Checklist QC ${targetOrder.order_code} tersimpan: ${passed ? 'LULUS QC' : 'Perlu Rework'}.`
+    );
+  };
+
+  const handleAddAllocation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ws = workshops.find((w) => w.id === allocWorkshopId);
+    const ord = orders.find((o) => o.id === allocOrderId);
+    if (!ws || !ord) return;
+    await db.work_allocations.add({
+      id: generateUuid(),
+      order_id: ord.id,
+      workshop_id: ws.id,
+      workshop_name: ws.name,
+      location: ws.location,
+      allocated_qty: allocQty,
+      status: 'DITUGASKAN',
+    });
+    await recordAuditLog({
+      user,
+      action: 'WORK_ALLOCATION',
+      target_entity: 'orders',
+      target_id: ord.order_code,
+      summary: `Membagi ${allocQty} unit dari ${ord.order_code} ke ${ws.name}.`,
+    });
+    onNotify(`Sub-tugas ${allocQty} unit dialokasikan ke ${ws.name}.`);
+  };
+
+  const handleCreateConsolidation = async () => {
+    if (selectedConsolOrders.length === 0) return;
+    const chosen = orders.filter((o) => selectedConsolOrders.includes(o.id));
+    const totalUnits = chosen.reduce((acc, o) => acc + o.quantity, 0);
+    const id = generateUuid();
+    const code = `KSL-2026-00${consolidations.length + 1}`;
+    const now = new Date().toISOString();
+
+    await db.shipment_consolidations.add({
+      id,
+      consolidation_code: code,
+      origin_hub: consolHub,
+      container_type: '20ft Dry Container (Konsolidasi Koperasi)',
+      order_ids: selectedConsolOrders,
+      total_units: totalUnits,
+      departure_date: '2026-12-28',
+      status: 'TERJADWAL',
+      created_by: `${user.name} (${user.role})`,
+      created_at: now,
+    });
+
+    for (const o of chosen) {
+      await db.orders.update(o.id, {
+        consolidation_id: id,
+        status: 'TERKIRIM',
+        shipped_at: now.slice(0, 10),
+        updated_at: now,
+      });
+    }
+
+    await recordAuditLog({
+      user,
+      action: 'CONSOLIDATION_CREATED',
+      target_entity: 'shipment_consolidations',
+      target_id: code,
+      summary: `Konsolidasi ${code} (${chosen.length} pesanan, ${totalUnits} unit) via Hub ${consolHub}.`,
+    });
+    setSelectedConsolOrders([]);
+    onNotify(`Manifest Konsolidasi ${code} (${totalUnits} unit) berhasil dibuat!`);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Sub-navigation */}
+      <div className="flex gap-1.5 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-2xs">
+        <button
+          onClick={() => setSubtab('list')}
+          className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+            subtab === 'list' ? 'bg-emerald-900 text-white' : 'text-stone-600 hover:bg-stone-100'
+          }`}
+        >
+          Pesanan Terversi ({orders.length})
+        </button>
+        <button
+          onClick={() => setSubtab('qc')}
+          className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+            subtab === 'qc' ? 'bg-emerald-900 text-white' : 'text-stone-600 hover:bg-stone-100'
+          }`}
+        >
+          Checklist QC
+        </button>
+        <button
+          onClick={() => setSubtab('consolidation')}
+          className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+            subtab === 'consolidation'
+              ? 'bg-emerald-900 text-white'
+              : 'text-stone-600 hover:bg-stone-100'
+          }`}
+        >
+          Bagi Kerja & Kirim
+        </button>
+      </div>
+
+      {/* TAB 1: PESANAN TERVERSI */}
+      {subtab === 'list' && (
+        <div className="space-y-3">
+          {user.role === 'EKSPORTIR' && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
+              <div>
+                <strong>Data Tiering Aktif (Portal Eksportir):</strong> Anda dapat memantau kapasitas, versi spesifikasi, status QC, dan status legalitas batch. Rincian <strong>HPP & biaya produksi bengkel (Tier 3)</strong> secara otomatis disaring demi privasi perajin.
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {(['ALL', 'Jepara', 'Yogyakarta', 'Bali'] as const).map((loc) => (
+                <button
+                  key={loc}
+                  onClick={() => setLocFilter(loc)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${
+                    locFilter === loc
+                      ? 'bg-stone-900 text-white'
+                      : 'border border-stone-200 bg-white text-stone-600'
+                  }`}
+                >
+                  {loc === 'ALL' ? 'Semua Lokasi' : loc}
+                </button>
+              ))}
+            </div>
+
+            {canCreateOrder(user) && (
+              <button
+                onClick={() => setShowNewOrderForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+              >
+                <FilePlus2 className="h-3.5 w-3.5" />
+                Buat Pesanan Baru
+              </button>
+            )}
+          </div>
+
+          {showNewOrderForm && (
+            <form
+              onSubmit={handleCreateOrder}
+              className="space-y-3 rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm"
+            >
+              <h3 className="text-sm font-bold text-stone-900">Buat Pesanan Ekspor Baru (FR-03)</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs">
+                  <span className="font-medium text-stone-700">Nama Pembeli Luar Negeri</span>
+                  <input
+                    value={buyerName}
+                    onChange={(e) => setBuyerName(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                    required
+                  />
+                </label>
+                <label className="block text-xs">
+                  <span className="font-medium text-stone-700">Negara Tujuan</span>
+                  <input
+                    value={buyerCountry}
+                    onChange={(e) => setBuyerCountry(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                    required
+                  />
+                </label>
+                <label className="block text-xs">
+                  <span className="font-medium text-stone-700">Desain Produk</span>
+                  <select
+                    value={designId}
+                    onChange={(e) => setDesignId(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                  >
+                    {designs.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-xs">
+                  <span className="font-medium text-stone-700">Bengkel Pelaksana</span>
+                  <select
+                    value={workshopId}
+                    onChange={(e) => setWorkshopId(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                  >
+                    {workshops.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name} ({w.location} — Sisa {w.weekly_capacity_units - w.used_capacity_units} unit)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-xs">
+                  <span className="font-medium text-stone-700">Batch Asal Bahan</span>
+                  <select
+                    value={batchId}
+                    onChange={(e) => setBatchId(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                  >
+                    {batches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.batch_code} ({b.verification_status})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-xs">
+                    <span className="font-medium text-stone-700">Kuantitas (unit)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={quantity}
+                      onChange={(e) => setQuantity(Number(e.target.value))}
+                      className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="block text-xs">
+                    <span className="font-medium text-stone-700">Nilai Kesepakatan (Rp)</span>
+                    <input
+                      type="number"
+                      min={1000000}
+                      step={500000}
+                      value={agreedPrice}
+                      onChange={(e) => setAgreedPrice(Number(e.target.value))}
+                      className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                    />
+                  </label>
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-stone-700">
+                <input
+                  type="checkbox"
+                  checked={isNewBuyer}
+                  onChange={(e) => setIsNewBuyer(e.target.checked)}
+                />
+                Pembeli baru (belum bertransaksi 12 bulan terakhir — indikator MOV Customer)
+              </label>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNewOrderForm(false)}
+                  className="rounded-xl border border-stone-300 px-3 py-2 text-xs font-semibold text-stone-700"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                >
+                  Simpan Pesanan
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Order Cards */}
+          <div className="space-y-3">
+            {filteredOrders.map((order) => {
+              const linkedBatch = batches.find((b) => b.id === order.batch_id);
+              const latestRev = order.spec_revisions[order.spec_revisions.length - 1];
+              const needsSpecApproval = latestRev && !latestRev.artisan_approved;
+              const nextStatus = ORDER_STATUS_NEXT[order.status];
+              const isExpanded = selectedOrderId === order.id;
+
+              return (
+                <div
+                  key={order.id}
+                  className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-bold text-stone-900">{order.order_code}</span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            STATUS_BADGE[order.status]
+                          }`}
+                        >
+                          {order.status.replace('_', ' ')}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-700">
+                          <GitBranch className="h-3 w-3" /> Spec v{order.spec_version}
+                        </span>
+                        {order.sync_status === 'PENDING' && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                            <CloudOff className="h-3 w-3" /> Pending Sync
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-1 text-sm font-semibold text-stone-800">
+                        {order.design_title} ({order.quantity} unit)
+                      </h3>
+                      <p className="text-xs text-stone-500">
+                        {order.primary_workshop_name} ({order.location}) • Pembeli:{' '}
+                        <strong>
+                          {order.buyer_name} ({order.buyer_country})
+                        </strong>
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-bold text-emerald-900">
+                        {formatRupiah(order.agreed_price_total)}
+                      </p>
+                      <p className="text-[11px] text-stone-500">
+                        Target Kirim: {order.target_ship_date}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Metadata Badges */}
+                  <div className="mt-2.5 flex flex-wrap gap-2 text-[11px]">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2 py-1 text-stone-700">
+                      <Clock className="h-3 w-3 text-amber-700" />
+                      Jeda Pengeringan: {order.drying_days_required} hari
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium ${
+                        linkedBatch?.verification_status === 'SAH'
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : linkedBatch?.verification_status === 'TERVERIFIKASI_BERTAHAP'
+                          ? 'bg-amber-50 text-amber-900'
+                          : 'bg-stone-100 text-stone-700'
+                      }`}
+                    >
+                      <PackageCheck className="h-3 w-3" />
+                      Batch {order.batch_code}: {linkedBatch?.verification_status.replace('_', ' ')}
+                    </span>
+                    {user.role === 'EKSPORTIR' && (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-slate-600">
+                        <Lock className="h-3 w-3" /> HPP Bengkel: Terisolasi (Tier 3)
+                      </span>
+                    )}
+                  </div>
+
+                  {needsSpecApproval && (
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950">
+                      <span>
+                        <strong>Revisi v{latestRev.version_no}:</strong> {latestRev.change_summary}
+                      </span>
+                      {user.role === 'PERAJIN' && (
+                        <button
+                          onClick={() => handleApproveSpec(order)}
+                          className="rounded-lg bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-800"
+                        >
+                          Setujui Revisi
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Actions Row */}
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-2.5">
+                    <button
+                      onClick={() => setSelectedOrderId(isExpanded ? '' : order.id)}
+                      className="rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                    >
+                      {isExpanded ? 'Tutup Riwayat Spec' : `Riwayat Spec (${order.spec_revisions.length})`}
+                    </button>
+
+                    {(user.role === 'PERAJIN' || user.role === 'ADMIN') && nextStatus && (
+                      <button
+                        onClick={() => handleAdvanceStatus(order)}
+                        className="rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                      >
+                        Lanjut ke {nextStatus.replace('_', ' ')}
+                      </button>
+                    )}
+
+                    {canSubmitQc(user) && order.status === 'SIAP_QC' && (
+                      <button
+                        onClick={() => {
+                          setQcOrderId(order.id);
+                          setSubtab('qc');
+                        }}
+                        className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                      >
+                        Isi Checklist QC
+                      </button>
+                    )}
+
+                    {user.role === 'EKSPORTIR' && order.status !== 'TERKIRIM' && (
+                      <button
+                        onClick={() =>
+                          setRevisionOrderId(revisionOrderId === order.id ? null : order.id)
+                        }
+                        className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-900 hover:bg-sky-100"
+                      >
+                        Ajukan Revisi Spec
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Spec revision input */}
+                  {revisionOrderId === order.id && (
+                    <div className="mt-2.5 flex gap-2">
+                      <input
+                        value={revisionNote}
+                        onChange={(e) => setRevisionNote(e.target.value)}
+                        placeholder="Tuliskan perubahan spesifikasi (mis. ganti warna finishing matte)..."
+                        className="flex-1 rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                      />
+                      <button
+                        onClick={() => handleAddSpecRevision(order)}
+                        className="rounded-xl bg-sky-700 px-3 py-2 text-xs font-semibold text-white"
+                      >
+                        Simpan v{order.spec_version + 1}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Spec history drawer */}
+                  {isExpanded && (
+                    <div className="mt-2.5 rounded-xl bg-stone-50 p-3 text-xs">
+                      <p className="font-bold text-stone-800">Log Versi Spesifikasi (Anti-Miskomunikasi):</p>
+                      <ul className="mt-1.5 space-y-1.5">
+                        {order.spec_revisions.map((rev) => (
+                          <li key={rev.version_no} className="flex items-start justify-between gap-2">
+                            <span>
+                              <strong>v{rev.version_no}:</strong> {rev.change_summary}{' '}
+                              <span className="text-stone-400">({rev.changed_by})</span>
+                            </span>
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                rev.artisan_approved
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {rev.artisan_approved ? 'Disetujui' : 'Menunggu'}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: CHECKLIST QC DIGITAL (OFFLINE-FIRST) */}
+      {subtab === 'qc' && (
+        <div className="space-y-4">
+          {canSubmitQc(user) ? (
+            <form
+              onSubmit={handleSubmitQc}
+              className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
+                    <ClipboardCheck className="h-4 w-4 text-emerald-700" />
+                    Checklist Inspeksi Mutu Digital (FR-06)
+                  </h3>
+                  <p className="mt-0.5 text-xs text-stone-500">
+                    Mendukung input <strong>100% offline</strong>. Mencatat percobaan ke-1 untuk metrik <em>Lolos Inspeksi Pertama</em>.
+                  </p>
+                </div>
+                {isOffline && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+                    <CloudOff className="h-3.5 w-3.5" /> Mode Offline Siap
+                  </span>
+                )}
+              </div>
+
+              <label className="block text-xs">
+                <span className="font-semibold text-stone-700">Pilih Pesanan untuk Diinspeksi</span>
+                <select
+                  value={qcOrderId}
+                  onChange={(e) => setQcOrderId(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm"
+                >
+                  {qcCandidateOrders.length === 0 ? (
+                    <option value="">Semua pesanan sudah lulus QC</option>
+                  ) : (
+                    qcCandidateOrders.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.order_code} — {o.design_title} ({o.status.replace('_', ' ')})
+                      </option>
+                    ))
+                  )}
+                </select>
+              </label>
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <label className="flex items-center gap-2.5 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs font-medium">
+                  <input
+                    type="checkbox"
+                    checked={chkDim}
+                    onChange={(e) => setChkDim(e.target.checked)}
+                    className="h-4 w-4 accent-emerald-700"
+                  />
+                  1. Dimensi & sambungan sesuai toleransi (±1,5–3 mm)
+                </label>
+
+                <label className="flex items-center gap-2.5 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs font-medium">
+                  <input
+                    type="checkbox"
+                    checked={chkMoist}
+                    onChange={(e) => setChkMoist(e.target.checked)}
+                    className="h-4 w-4 accent-emerald-700"
+                  />
+                  2. Kadar air kayu/rotan lolos batas ekspor (≤ 12,5%)
+                </label>
+
+                <label className="flex items-center gap-2.5 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs font-medium">
+                  <input
+                    type="checkbox"
+                    checked={chkFinish}
+                    onChange={(e) => setChkFinish(e.target.checked)}
+                    className="h-4 w-4 accent-emerald-700"
+                  />
+                  3. Finishing bebas cacat retak, gores, & jamur
+                </label>
+
+                <label className="flex items-center gap-2.5 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs font-medium">
+                  <input
+                    type="checkbox"
+                    checked={chkSpec}
+                    onChange={(e) => setChkSpec(e.target.checked)}
+                    className="h-4 w-4 accent-emerald-700"
+                  />
+                  4. Sesuai versi spesifikasi terbaru & label batch
+                </label>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="block text-xs">
+                  <span className="font-semibold text-stone-700">Pembacaan Kadar Air (%)</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={moistureVal}
+                    onChange={(e) => setMoistureVal(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="block text-xs sm:col-span-2">
+                  <span className="font-semibold text-stone-700">Catatan Inspeksi</span>
+                  <input
+                    value={qcNotes}
+                    onChange={(e) => setQcNotes(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                  />
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                disabled={qcCandidateOrders.length === 0}
+                className="w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-900 disabled:opacity-50"
+              >
+                {isOffline
+                  ? 'Simpan Hasil QC ke IndexedDB (Offline Queue)'
+                  : 'Simpan & Sahkan Hasil Checklist QC'}
+              </button>
+            </form>
+          ) : (
+            <div className="rounded-2xl border border-stone-200 bg-white p-4 text-xs text-stone-600">
+              Mode <strong>Read-Only</strong> untuk peran {user.role}. Pengisian checklist QC dilakukan oleh Perajin atau Inspektur QC Koperasi.
+            </div>
+          )}
+
+          {/* Riwayat QC */}
+          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
+            <h3 className="text-sm font-bold text-stone-900">Riwayat Inspeksi Mutu ({inspections.length})</h3>
+            <div className="mt-3 space-y-2.5">
+              {inspections.map((qc) => (
+                <div
+                  key={qc.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-stone-100 bg-stone-50 p-3 text-xs"
+                >
+                  <div className="flex items-start gap-2.5">
+                    {qc.passed ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div>
+                      <p className="font-bold text-stone-900">
+                        {qc.order_code} • Inspeksi #{qc.attempt_no}{' '}
+                        <span className={qc.passed ? 'text-emerald-700' : 'text-rose-700'}>
+                          ({qc.passed ? 'LULUS' : 'REWORK'})
+                        </span>
+                      </p>
+                      <p className="mt-0.5 text-stone-600">{qc.notes}</p>
+                      <p className="mt-0.5 text-[11px] text-stone-400">
+                        Kadar air: {qc.moisture_reading_pct}% • Oleh: {qc.inspector_name}
+                      </p>
+                    </div>
+                  </div>
+                  {qc.sync_status === 'PENDING' && (
+                    <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                      Pending Sync
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: PEMBAGIAN KERJA & KONSOLIDASI PENGIRIMAN */}
+      {subtab === 'consolidation' && (
+        <div className="space-y-4">
+          {/* Pembagian Kerja Antar-Bengkel */}
+          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
+            <h3 className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
+              <Split className="h-4 w-4 text-emerald-700" />
+              Pembagian Kerja Antar-Bengkel (FR-04)
+            </h3>
+            <p className="mt-0.5 text-xs text-stone-500">
+              Memecah pesanan ekspor bervolume besar agar selesai lebih cepat dan merata ke bengkel kecil.
+            </p>
+
+            <div className="mt-3 space-y-2">
+              {allocations.map((al) => {
+                const ord = orders.find((o) => o.id === al.order_id);
+                return (
+                  <div
+                    key={al.id}
+                    className="flex items-center justify-between rounded-xl border border-stone-100 bg-stone-50 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-stone-900">{ord?.order_code ?? al.order_id}</span>{' '}
+                      → <strong>{al.workshop_name}</strong> ({al.location})
+                    </div>
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-900">
+                      {al.allocated_qty} unit • {al.status}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {canManageWorkAllocationAndConsolidation(user) && (
+              <form onSubmit={handleAddAllocation} className="mt-3 grid gap-2 border-t border-stone-100 pt-3 sm:grid-cols-4">
+                <select
+                  value={allocOrderId}
+                  onChange={(e) => setAllocOrderId(e.target.value)}
+                  className="rounded-xl border border-stone-300 px-2.5 py-2 text-xs"
+                >
+                  {orders.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.order_code} ({o.quantity}u)
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={allocWorkshopId}
+                  onChange={(e) => setAllocWorkshopId(e.target.value)}
+                  className="rounded-xl border border-stone-300 px-2.5 py-2 text-xs"
+                >
+                  {workshops.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name} ({w.location})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  min={1}
+                  value={allocQty}
+                  onChange={(e) => setAllocQty(Number(e.target.value))}
+                  className="rounded-xl border border-stone-300 px-2.5 py-2 text-xs"
+                  placeholder="Qty"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Alokasikan
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* Konsolidasi Pengiriman */}
+          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
+            <h3 className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
+              <Truck className="h-4 w-4 text-amber-700" />
+              Konsolidasi Pengiriman Kontainer (FR-07)
+            </h3>
+            <p className="mt-0.5 text-xs text-stone-500">
+              Hanya pesanan berstatus <strong>LULUS QC</strong> dengan batch <strong>SAH / Terverifikasi Bertahap</strong> yang boleh dimuat ke kontainer.
+            </p>
+
+            {canManageWorkAllocationAndConsolidation(user) && (
+              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+                <p className="text-xs font-bold text-emerald-950">
+                  Pesanan Siap Konsolidasi ({eligibleForConsolidation.length}):
+                </p>
+                {eligibleForConsolidation.length === 0 ? (
+                  <p className="mt-1 text-xs text-stone-500">
+                    Belum ada pesanan LULUS QC baru yang menunggu konsolidasi.
+                  </p>
+                ) : (
+                  <div className="mt-2 space-y-2">
+                    {eligibleForConsolidation.map((o) => (
+                      <label
+                        key={o.id}
+                        className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-xs shadow-2xs"
+                      >
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={selectedConsolOrders.includes(o.id)}
+                            onChange={(e) =>
+                              setSelectedConsolOrders((prev) =>
+                                e.target.checked
+                                  ? [...prev, o.id]
+                                  : prev.filter((id) => id !== o.id)
+                              )
+                            }
+                          />
+                          <strong>{o.order_code}</strong> — {o.design_title} ({o.quantity} unit, {o.location})
+                        </span>
+                        <span className="font-semibold text-emerald-700">LULUS QC • {o.batch_code}</span>
+                      </label>
+                    ))}
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <select
+                        value={consolHub}
+                        onChange={(e) => setConsolHub(e.target.value as PilotLocation)}
+                        className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs"
+                      >
+                        <option value="Jepara">Hub Pelabuhan Tanjung Emas (Jepara)</option>
+                        <option value="Yogyakarta">Hub Yogyakarta</option>
+                        <option value="Bali">Hub Benoa (Bali)</option>
+                      </select>
+                      <button
+                        onClick={handleCreateConsolidation}
+                        disabled={selectedConsolOrders.length === 0}
+                        className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-40"
+                      >
+                        Buat Manifest Konsolidasi ({selectedConsolOrders.length} Pesanan)
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="mt-3 space-y-2">
+              {consolidations.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-stone-900">
+                      {c.consolidation_code} • {c.container_type}
+                    </p>
+                    <p className="text-stone-500">
+                      Hub {c.origin_hub} • {c.order_ids.length} pesanan • {c.total_units} unit • Berangkat:{' '}
+                      {c.departure_date}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                    {c.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
