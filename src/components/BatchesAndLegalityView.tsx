@@ -14,9 +14,10 @@ import {
   Upload,
 } from 'lucide-react';
 import { db } from '../db/database';
+import { createBatchRecord, reviseBatchDocumentRecord } from '../services/batchService';
 import { computeSha256Hex, generateUuid } from '../services/cryptoService';
 import { canCreateMaterialBatch, canVerifyMaterialBatch } from '../services/rbacService';
-import { enqueueOfflineMutation, recordAuditLog } from '../services/syncService';
+import { recordAuditLog } from '../services/syncService';
 import type { MaterialBatch, UserAccount, VerificationStatus } from '../types';
 
 interface Props {
@@ -48,13 +49,13 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
   // Batch form state
   const [supplierId, setSupplierId] = useState(user.supplier_id || 'sup-kecil-1');
   const [workshopId, setWorkshopId] = useState(user.workshop_id || 'ws-jepara-1');
-  const [materialType, setMaterialType] = useState('Kayu Jati Rakyat Kering Udara');
-  const [volume, setVolume] = useState('2.4');
-  const [isPartialDoc, setIsPartialDoc] = useState(true);
-  const [docFilename, setDocFilename] = useState('NAKR-MURIA-DES-2026.jpg');
-  const [docContentForHash, setDocContentForHash] = useState(
-    `DOC-${Date.now()}-KAYU-RAKYAT-MURIA`
-  );
+  const [materialType, setMaterialType] = useState('');
+  const [volume, setVolume] = useState('1.5');
+  const [isPartialDoc, setIsPartialDoc] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [docRefName, setDocRefName] = useState('');
+  const [previewHash, setPreviewHash] = useState<string>('');
+  const [submittingBatch, setSubmittingBatch] = useState(false);
   const [duplicateAlert, setDuplicateAlert] = useState<string | null>(null);
 
   // Verifier notes map
@@ -71,109 +72,71 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setDocFilename(file.name);
+    setSelectedFile(file);
+    setDocRefName(file.name);
     const buffer = await file.arrayBuffer();
     const hex = await computeSha256Hex(buffer);
-    setDocContentForHash(`RAW_HEX:${hex}`);
+    setPreviewHash(hex);
     setDuplicateAlert(null);
   };
 
-  const handleCreateBatch = async (e: React.FormEvent, forceDuplicateHash?: string) => {
+  const handleCreateBatch = async (e: React.FormEvent) => {
     e.preventDefault();
     setDuplicateAlert(null);
-
-    const supplier = suppliers.find((s) => s.id === supplierId);
-    const workshop = workshops.find((w) => w.id === workshopId);
-    if (!supplier || !workshop) return;
-
-    const computedHash = forceDuplicateHash
-      ? forceDuplicateHash
-      : docContentForHash.startsWith('RAW_HEX:')
-      ? docContentForHash.replace('RAW_HEX:', '')
-      : await computeSha256Hex(
-          `${docFilename}|${supplier.id}|${materialType}|${volume}|${docContentForHash}`
-        );
-
-    // ANTI-MANIPULATION CHECK (R01): Deteksi duplikasi SHA-256 hash!
-    const existingDuplicate = batches.find((b) => b.doc_sha256_hash === computedHash);
-    if (existingDuplicate) {
-      const msg = `DITOLAK OTOMATIS (R01): Hash SHA-256 dokumen ini identik dengan batch ${existingDuplicate.batch_code}! Potensi duplikasi/manipulasi dokumen terdeteksi.`;
-      setDuplicateAlert(msg);
-      await recordAuditLog({
+    setSubmittingBatch(true);
+    try {
+      const res = await createBatchRecord(
+        {
+          supplier_id: supplierId,
+          workshop_id: workshopId,
+          material_type: materialType,
+          volume_m3: parseFloat(volume) || 1.0,
+          is_partial_doc: isPartialDoc,
+          file: selectedFile,
+          doc_reference_name: docRefName,
+        },
         user,
-        action: 'DUPLICATE_HASH_BLOCKED',
-        target_entity: 'material_batches',
-        target_id: existingDuplicate.batch_code,
-        summary: `Sistem memblokir unggahan dokumen duplikat (SHA-256 cocok dengan ${existingDuplicate.batch_code}).`,
-      });
-      onNotify('Dokumen duplikat terdeteksi oleh SHA-256 dan diblokir otomatis!');
-      return;
-    }
-
-    const id = generateUuid();
-    const batchCode = `BCH-2026-00${batches.length + 1}`;
-    const now = new Date().toISOString();
-
-    // INCLUSIVE STATE MACHINE: Pemasok kecil dengan dokumen parsial tetap diterima sebagai TERVERIFIKASI_BERTAHAP
-    const initialStatus: VerificationStatus =
-      supplier.scale === 'KECIL' && isPartialDoc
-        ? 'TERVERIFIKASI_BERTAHAP'
-        : 'MENUNGGU_VERIFIKASI';
-
-    const newBatch: MaterialBatch = {
-      id,
-      batch_code: batchCode,
-      supplier_id: supplier.id,
-      supplier_name: supplier.name,
-      supplier_scale: supplier.scale,
-      workshop_id: workshop.id,
-      workshop_name: workshop.name,
-      location: workshop.location,
-      material_type: materialType,
-      volume_m3: parseFloat(volume) || 1.0,
-      doc_filename: docFilename,
-      doc_sha256_hash: computedHash,
-      is_partial_doc: isPartialDoc,
-      verification_status: initialStatus,
-      verifier_notes:
-        initialStatus === 'TERVERIFIKASI_BERTAHAP'
-          ? `Diterima inklusif dalam Masa Pembinaan Klinik Dokumen Dinas (hingga ${
-              supplier.grace_period_until ?? '2027-03-15'
+        isOffline
+      );
+      setShowNewForm(false);
+      setMaterialType('');
+      setSelectedFile(null);
+      setDocRefName('');
+      setPreviewHash('');
+      onNotify(
+        res.item.verification_status === 'TERVERIFIKASI_BERTAHAP'
+          ? `Batch ${res.item.batch_code} dicatat dengan status TERVERIFIKASI BERTAHAP (${
+              res.synced ? 'tersinkron' : 'offline'
             }).`
-          : undefined,
-      sync_status: isOffline ? 'PENDING' : 'SYNCED',
-      created_at: now,
-    };
+          : `Batch ${res.item.batch_code} tersimpan dengan SHA-256 unik & masuk antrean Lembaga Verifikasi.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan batch bahan.';
+      if (msg.toLowerCase().includes('sha-256') || msg.toLowerCase().includes('duplikat')) {
+        setDuplicateAlert(msg);
+      }
+      onNotify(msg);
+    } finally {
+      setSubmittingBatch(false);
+    }
+  };
 
-    const syncStatus = await enqueueOfflineMutation({
-      entity: 'material_batches',
-      entity_id: id,
-      operation: 'CREATE',
-      summary: `Catat Batch ${batchCode} (${supplier.name}) — SHA-256 unik`,
-      payload: newBatch,
-      isOffline,
-    });
-    newBatch.sync_status = syncStatus;
-
-    await db.material_batches.add(newBatch);
-    await recordAuditLog({
-      user,
-      action: 'CREATE_BATCH_HASH',
-      target_entity: 'material_batches',
-      target_id: batchCode,
-      summary: `Mencatat batch ${batchCode} (status: ${initialStatus}, SHA-256: ${computedHash.slice(
-        0,
-        12
-      )}...) ${isOffline ? '[OFFLINE]' : '[ONLINE]'}.`,
-    });
-
-    setShowNewForm(false);
-    setDocContentForHash(`DOC-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
-    onNotify(
-      initialStatus === 'TERVERIFIKASI_BERTAHAP'
-        ? `Batch ${batchCode} diterima dengan status TERVERIFIKASI BERTAHAP (Pemasok Kecil tetap inklusif!).`
-        : `Batch ${batchCode} tersimpan dengan SHA-256 unik & masuk antrean Lembaga Verifikasi.`
-    );
+  const handleReviseDocUpload = async (
+    batch: MaterialBatch,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const res = await reviseBatchDocumentRecord(batch, file, user, isOffline);
+      onNotify(
+        res.synced
+          ? `Dokumen revisi (${file.name}) untuk ${batch.batch_code} berhasil diunggah & dikirim ulang ke Lembaga Verifikasi.`
+          : `Dokumen revisi untuk ${batch.batch_code} disimpan lokal (menunggu sinkronisasi).`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal mengunggah dokumen revisi.');
+    }
   };
 
   const handleOfficialVerify = async (
@@ -376,19 +339,33 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                 </label>
               </div>
 
-              <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs">
-                <label className="flex items-center justify-between gap-2">
+              <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-stone-700">
-                    Unggah Dokumen SVLK / Nota Angkutan (Opsional — hitung SHA-256 nyata)
+                    Unggah Foto / PDF Dokumen SVLK atau Nota Angkutan
                   </span>
-                  <span className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 font-semibold text-emerald-800 ring-1 ring-stone-300 hover:bg-stone-100">
-                    <Upload className="h-3.5 w-3.5" /> Pilih File
-                    <input type="file" onChange={handleFileChange} className="hidden" />
-                  </span>
-                </label>
-                <p className="mt-1 text-[11px] text-stone-500">
-                  Dokumen aktif: <strong>{docFilename}</strong>
-                </p>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 font-semibold text-emerald-800 ring-1 ring-stone-300 hover:bg-stone-100">
+                    <Upload className="h-3.5 w-3.5" /> Pilih / Ambil Foto
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      capture="environment"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                <input
+                  value={docRefName}
+                  onChange={(e) => setDocRefName(e.target.value)}
+                  placeholder="Atau ketik nomor/nama dokumen referensi (mis. NAKR-2026-014.pdf)"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+                {previewHash && (
+                  <p className="truncate font-mono text-[10px] text-emerald-800">
+                    SHA-256 terhitung: {previewHash}
+                  </p>
+                )}
               </div>
 
               <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
@@ -479,6 +456,28 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                     )}
                   </p>
                 )}
+
+                {/* Document Revision Upload for REVISI or TERVERIFIKASI_BERTAHAP (US-06) */}
+                {canCreateMaterialBatch(user) &&
+                  (b.verification_status === 'REVISI' ||
+                    b.verification_status === 'TERVERIFIKASI_BERTAHAP') && (
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs">
+                      <span className="text-amber-950">
+                        {b.verification_status === 'REVISI'
+                          ? 'Lembaga Verifikasi meminta perbaikan dokumen:'
+                          : 'Lengkapi dokumen agar masuk antrean pengesahan SAH:'}
+                      </span>
+                      <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-emerald-800 px-3 py-1.5 font-semibold text-white hover:bg-emerald-900">
+                        <Upload className="h-3.5 w-3.5" /> Unggah Dokumen Revisi
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          className="hidden"
+                          onChange={(e) => handleReviseDocUpload(b, e)}
+                        />
+                      </label>
+                    </div>
+                  )}
 
                 {/* Exclusive Verification Actions for VERIFIER */}
                 {b.verification_status !== 'SAH' && (

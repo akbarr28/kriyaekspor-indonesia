@@ -16,6 +16,7 @@ import {
 import { workshopsRouter } from './routes/workshops';
 import { designsRouter } from './routes/designs';
 import { ordersRouter } from './routes/orders';
+import { batchesRouter } from './routes/batches';
 
 initSchema();
 seedServerDatabaseIfEmpty();
@@ -266,6 +267,9 @@ app.use('/api/designs', designsRouter);
 
 // ================= ORDERS ENDPOINTS (US-04, US-05, US-13, US-14) =================
 app.use('/api/orders', ordersRouter);
+
+// ================= BATCHES & LEGALITY ENDPOINTS (US-06, US-07, US-08) =================
+app.use('/api/batches', batchesRouter);
 
 // Tier-3 Private Costs Direct Endpoint (strictly PERAJIN only — proves 403 for all other roles)
 app.get(
