@@ -14,6 +14,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { db } from '../db/database';
+import { apiRequest, getAuthToken } from '../services/apiClient';
 import {
   getAllowedMoreSubtabs,
   type MoreSubtabId,
@@ -22,6 +23,7 @@ import {
 } from '../services/rbacService';
 import {
   clearSyncedQueueHistory,
+  pullSnapshotFromServer,
   recordAuditLog,
   resolveConflictForceRetry,
   resolveConflictUseServer,
@@ -239,49 +241,79 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
     return { items, passedThreshold };
   }, [workshops, orders, qcInspections, batches, allPrivateCosts, anonymizedMargins, movLocation]);
 
-  // --- Handlers: Open Data Export (Anti Vendor Lock-in) ---
+  // --- Handlers: Open Data Export (US-12) ---
   const handleExportJson = async () => {
+    const filename = `KriyaEkspor_MOV_OpenData_${movLocation}_${new Date()
+      .toISOString()
+      .slice(0, 10)}.json`;
+
+    if (!isOffline) {
+      try {
+        const data = await apiRequest<unknown>(
+          `/api/governance/export?format=json&location=${encodeURIComponent(movLocation)}`
+        );
+        triggerFileDownload(filename, JSON.stringify(data, null, 2), 'application/json');
+        await pullSnapshotFromServer();
+        onNotify(`Berhasil mengunduh ${filename}.`);
+        return;
+      } catch {
+        // Fallback to local export when server unreachable
+      }
+    }
+
     const exportPayload = {
       schema_version: 'kriyaekspor-open-export-v1.0',
       exported_at: new Date().toISOString(),
       exported_by: { name: user.name, role: user.role },
       location_filter: movLocation,
-      privacy_guarantee:
-        'TIER_3_WORKSHOP_PRIVATE_COSTS_EXCLUDED — hanya agregat median anonim yang disertakan.',
+      privacy_notice: 'TIER_3_PRIVATE_HPP_EXCLUDED',
       mov_indicators: movMetrics.items,
       workshops,
       orders,
       material_batches: batches,
       qc_inspections: qcInspections,
     };
-
-    const filename = `KriyaEkspor_MOV_OpenData_${movLocation}_${new Date()
-      .toISOString()
-      .slice(0, 10)}.json`;
     triggerFileDownload(filename, JSON.stringify(exportPayload, null, 2), 'application/json');
-
     await recordAuditLog({
       user,
       action: 'EXPORT_MOV_DATA',
       target_entity: 'mov_dashboard',
       target_id: filename,
-      summary: `Ekspor standar terbuka JSON (${movLocation}) tanpa data HPP Tier-3.`,
+      summary: `Ekspor standar terbuka JSON (${movLocation}) dari cache lokal.`,
     });
-    onNotify(`Berhasil mengunduh ${filename} (Standar Terbuka JSON).`);
+    onNotify(`Berhasil mengunduh ${filename}.`);
   };
 
   const handleExportCsv = async () => {
+    const filename = `KriyaEkspor_MOV_KPI_${movLocation}_${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+
+    if (!isOffline) {
+      try {
+        const token = getAuthToken();
+        const res = await fetch(
+          `/api/governance/export?format=csv&location=${encodeURIComponent(movLocation)}`,
+          { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+        );
+        if (res.ok) {
+          const csvText = await res.text();
+          triggerFileDownload(filename, csvText, 'text/csv;charset=utf-8;');
+          await pullSnapshotFromServer();
+          onNotify(`Berhasil mengunduh ${filename}.`);
+          return;
+        }
+      } catch {
+        // Fallback to local CSV
+      }
+    }
+
     const header = 'Kode,Indikator,Dimensi,Baseline,Ambang_70pct,Target_100pct,Realisasi,Satuan,Catatan';
     const rows = movMetrics.items.map(
       (m) =>
         `${m.id},"${m.name}","${m.dimension}",${m.baseline},${m.threshold70},${m.target100},${m.actual},"${m.unit.trim()}","${m.note}"`
     );
-    const csv = [header, ...rows].join('\n');
-    const filename = `KriyaEkspor_MOV_KPI_${movLocation}_${new Date()
-      .toISOString()
-      .slice(0, 10)}.csv`;
-    triggerFileDownload(filename, csv, 'text/csv;charset=utf-8;');
-
+    triggerFileDownload(filename, [header, ...rows].join('\n'), 'text/csv;charset=utf-8;');
     await recordAuditLog({
       user,
       action: 'EXPORT_MOV_DATA',
@@ -289,7 +321,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
       target_id: filename,
       summary: `Ekspor ringkasan 6 indikator MOV ke CSV (${movLocation}).`,
     });
-    onNotify(`Berhasil mengunduh ${filename} (CSV siap laporan Dinas).`);
+    onNotify(`Berhasil mengunduh ${filename}.`);
   };
 
   // Filtered audit logs
@@ -402,14 +434,14 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
               <div>
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
                   <TrendingUp className="h-3 w-3" />
-                  Measurable Organizational Value (MOV · Marchewka Ch. 2)
+                  Evaluasi Indikator Kinerja (MOV)
                 </span>
                 <h2 className="mt-1.5 text-lg font-bold">
-                  Dashboard Evaluasi 6 Indikator Pilot KriyaEkspor
+                  Dashboard 6 Indikator Operasional KriyaEkspor
                 </h2>
                 <p className="mt-0.5 text-xs text-emerald-100/90">
-                  Realisasi dihitung <em>real-time</em> dari IndexedDB lokal. Ambang kelayakan
-                  proyek adalah minimal 70% dari target penuh per indikator.
+                  Realisasi dihitung langsung dari data operasional lintas sentra terhadap ambang
+                  kelayakan 70% dan target penuh.
                 </p>
               </div>
               <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-center">
@@ -548,13 +580,12 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
             })}
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
+          <div className="flex items-start gap-2.5 rounded-xl border border-stone-200 bg-white p-3 text-xs text-stone-700">
             <Download className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
             <div>
-              <strong>Anti Vendor Lock-In (US-17):</strong> Konsorsium &amp; Dinas dapat mengekspor
-              seluruh metrik dan data operasional kapan saja dalam format <strong>JSON</strong>{' '}
-              maupun <strong>CSV</strong> terbuka. Data HPP Tier-3 otomatis dikecualikan dari ekspor
-              untuk menjaga privasi perajin.
+              Ekspor data menggunakan format standar terbuka <strong>JSON</strong> dan{' '}
+              <strong>CSV</strong>. Rincian HPP privat bengkel otomatis dikecualikan dari berkas
+              ekspor.
             </div>
           </div>
         </div>

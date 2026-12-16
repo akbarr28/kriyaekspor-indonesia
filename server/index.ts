@@ -19,6 +19,7 @@ import { ordersRouter } from './routes/orders';
 import { batchesRouter } from './routes/batches';
 import { qcRouter } from './routes/qc';
 import { privateCostsRouter } from './routes/privateCosts';
+import { governanceRouter } from './routes/governance';
 
 initSchema();
 seedServerDatabaseIfEmpty();
@@ -278,6 +279,9 @@ app.use('/api/qc', qcRouter);
 
 // Tier-3 Private Costs Router (strictly PERAJIN only — US-15)
 app.use('/api/private-costs', privateCostsRouter);
+
+// Governance, MOV & Open Export Router (US-12 & US-17)
+app.use('/api/governance', governanceRouter);
 
 // Immutable Audit Log Endpoint
 app.get('/api/audit-logs', requireAuth, (req: AuthenticatedRequest, res: Response) => {
