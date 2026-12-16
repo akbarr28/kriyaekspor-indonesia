@@ -20,7 +20,13 @@ import {
   ROLE_COLORS,
   ROLE_LABELS,
 } from '../services/rbacService';
-import { recordAuditLog, triggerFileDownload } from '../services/syncService';
+import {
+  clearSyncedQueueHistory,
+  recordAuditLog,
+  resolveConflictForceRetry,
+  resolveConflictUseServer,
+  triggerFileDownload,
+} from '../services/syncService';
 import type { PilotLocation, UserAccount } from '../types';
 import { PrivateHppSection } from './PrivateHppSection';
 import { WorkshopsSection } from './WorkshopsSection';
@@ -72,8 +78,9 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
   // MOV location filter
   const [movLocation, setMovLocation] = useState<'ALL' | PilotLocation>('ALL');
 
-  // Audit filter
+  // Audit filter & search
   const [auditFilter, setAuditFilter] = useState<'ALL' | 'IP' | 'VERIF' | 'OPS' | 'SYNC'>('ALL');
+  const [auditSearch, setAuditSearch] = useState('');
 
   // --- MOV Live Computation ---
   const movMetrics = useMemo(() => {
@@ -287,42 +294,71 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
 
   // Filtered audit logs
   const filteredAudits = useMemo(() => {
-    if (auditFilter === 'ALL') return auditLogs;
-    if (auditFilter === 'IP') {
-      return auditLogs.filter((a) =>
-        [
-          'VIEW_DESIGN_FULL',
-          'DOWNLOAD_WATERMARK',
-          'REQUEST_DESIGN_ACCESS',
-          'APPROVE_DESIGN_GRANT',
-          'REJECT_DESIGN_GRANT',
-        ].includes(a.action)
+    const q = auditSearch.trim().toLowerCase();
+    return auditLogs.filter((a) => {
+      if (auditFilter === 'IP') {
+        if (
+          ![
+            'VIEW_DESIGN_FULL',
+            'DOWNLOAD_WATERMARK',
+            'CREATE_DESIGN',
+            'UPDATE_DESIGN',
+            'REQUEST_DESIGN_ACCESS',
+            'APPROVE_DESIGN_GRANT',
+            'REJECT_DESIGN_GRANT',
+            'REVOKE_DESIGN_GRANT',
+          ].includes(a.action)
+        )
+          return false;
+      } else if (auditFilter === 'VERIF') {
+        if (
+          ![
+            'CREATE_BATCH_HASH',
+            'REVISE_BATCH_DOC',
+            'DUPLICATE_HASH_BLOCKED',
+            'VERIFY_BATCH',
+            'UPDATE_CLINIC',
+          ].includes(a.action)
+        )
+          return false;
+      } else if (auditFilter === 'OPS') {
+        if (
+          ![
+            'CREATE_ORDER',
+            'DECIDE_ORDER',
+            'UPDATE_SPEC',
+            'APPROVE_SPEC',
+            'QC_SUBMIT',
+            'WORK_ALLOCATION',
+            'CONSOLIDATION_CREATED',
+            'CONSOLIDATION_UPDATED',
+            'UPDATE_WORKSHOP_CAPACITY',
+            'CREATE_WORKSHOP',
+          ].includes(a.action)
+        )
+          return false;
+      } else if (auditFilter === 'SYNC') {
+        if (
+          !['UPDATE_PRIVATE_HPP', 'DELETE_PRIVATE_HPP', 'SYNC_PUSH', 'EXPORT_MOV_DATA', 'LOGIN'].includes(
+            a.action
+          )
+        )
+          return false;
+      }
+
+      if (!q) return true;
+      return (
+        a.actor_name.toLowerCase().includes(q) ||
+        a.action.toLowerCase().includes(q) ||
+        a.target_id.toLowerCase().includes(q) ||
+        a.summary.toLowerCase().includes(q)
       );
-    }
-    if (auditFilter === 'VERIF') {
-      return auditLogs.filter((a) =>
-        ['CREATE_BATCH_HASH', 'DUPLICATE_HASH_BLOCKED', 'VERIFY_BATCH'].includes(a.action)
-      );
-    }
-    if (auditFilter === 'OPS') {
-      return auditLogs.filter((a) =>
-        [
-          'CREATE_ORDER',
-          'UPDATE_SPEC',
-          'APPROVE_SPEC',
-          'QC_SUBMIT',
-          'WORK_ALLOCATION',
-          'CONSOLIDATION_CREATED',
-          'UPDATE_WORKSHOP_CAPACITY',
-        ].includes(a.action)
-      );
-    }
-    return auditLogs.filter((a) =>
-      ['UPDATE_PRIVATE_HPP', 'SYNC_PUSH', 'EXPORT_MOV_DATA'].includes(a.action)
-    );
-  }, [auditLogs, auditFilter]);
+    });
+  }, [auditLogs, auditFilter, auditSearch]);
 
   const pendingSyncItems = syncQueue.filter((i) => i.status === 'PENDING');
+  const conflictSyncItems = syncQueue.filter((i) => i.status === 'CONFLICT');
+  const syncedCount = syncQueue.filter((i) => i.status === 'SYNCED').length;
 
   return (
     <div className="space-y-4">
@@ -537,56 +573,111 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
       {/* ================= SUBTAB 4: AUDIT LOG & SYNC QUEUE ================= */}
       {subtab === 'audit' && (
         <div className="space-y-4">
-          {/* Sync Queue Inspector */}
+          {/* Sync Queue & Conflict Resolution Inspector (US-10) */}
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold text-stone-900">
-                  Antrean Sinkronisasi Offline (Outbox IndexedDB)
+                  Antrean Sinkronisasi Offline
                 </h3>
                 <p className="text-xs text-stone-500">
-                  {pendingSyncItems.length} tertunda · {syncQueue.length - pendingSyncItems.length}{' '}
-                  sudah tersinkron
+                  {pendingSyncItems.length} tertunda · {conflictSyncItems.length} konflik ·{' '}
+                  {syncedCount} tersinkron
                 </p>
               </div>
-              {pendingSyncItems.length > 0 && !isOffline && (
-                <button
-                  onClick={onSyncNow}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Sinkronkan Sekarang ({pendingSyncItems.length})
-                </button>
-              )}
+              <div className="flex flex-wrap gap-1.5">
+                {syncedCount > 0 && (
+                  <button
+                    onClick={async () => {
+                      await clearSyncedQueueHistory();
+                      onNotify('Riwayat antrean yang sudah tersinkron dibersihkan.');
+                    }}
+                    className="rounded-xl border border-stone-200 px-2.5 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
+                  >
+                    Bersihkan Riwayat
+                  </button>
+                )}
+                {pendingSyncItems.length > 0 && !isOffline && (
+                  <button
+                    onClick={onSyncNow}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Sinkronkan Sekarang ({pendingSyncItems.length})
+                  </button>
+                )}
+              </div>
             </div>
 
             {syncQueue.length === 0 ? (
               <div className="mt-3 flex items-center gap-2 rounded-xl bg-stone-50 p-3 text-xs text-stone-600">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Seluruh transaksi sudah tersinkron dengan server. Perubahan yang dibuat saat offline akan muncul di daftar ini.
+                Seluruh transaksi sudah tersinkron dengan server. Perubahan yang dibuat saat
+                offline akan muncul di daftar ini.
               </div>
             ) : (
-              <div className="mt-3 max-h-48 space-y-2 overflow-y-auto">
+              <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
                 {syncQueue.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-start justify-between gap-2 rounded-xl border border-stone-100 bg-stone-50 px-3 py-2 text-xs"
+                    className={`space-y-2 rounded-xl border px-3 py-2.5 text-xs ${
+                      item.status === 'CONFLICT'
+                        ? 'border-rose-300 bg-rose-50/70'
+                        : 'border-stone-100 bg-stone-50'
+                    }`}
                   >
-                    <div>
-                      <span className="font-mono text-[10px] font-bold text-stone-500">
-                        {item.operation} · {item.entity}
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-[10px] font-bold text-stone-500">
+                          {item.operation} · {item.entity}
+                        </span>
+                        <p className="font-medium text-stone-800">{item.summary}</p>
+                        {item.conflict_message && (
+                          <p className="mt-1 text-[11px] font-semibold text-rose-800">
+                            Konflik: {item.conflict_message}
+                          </p>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          item.status === 'CONFLICT'
+                            ? 'bg-rose-200 text-rose-900'
+                            : item.status === 'PENDING'
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        {item.status}
                       </span>
-                      <p className="font-medium text-stone-800">{item.summary}</p>
                     </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        item.status === 'PENDING'
-                          ? 'bg-amber-100 text-amber-900'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
-                    >
-                      {item.status}
-                    </span>
+
+                    {item.status === 'CONFLICT' && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          onClick={async () => {
+                            await resolveConflictUseServer(item.id);
+                            onNotify('Konflik diselesaikan dengan mengambil versi server terbaru.');
+                          }}
+                          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100"
+                        >
+                          Gunakan Versi Server
+                        </button>
+                        <button
+                          disabled={isOffline}
+                          onClick={async () => {
+                            const res = await resolveConflictForceRetry(item.id, user);
+                            onNotify(
+                              res.synced > 0
+                                ? 'Perubahan lokal berhasil dikirim ulang ke server.'
+                                : 'Gagal mengirim ulang perubahan.'
+                            );
+                          }}
+                          className="rounded-lg bg-emerald-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
+                        >
+                          Kirim Ulang (Timpa Server)
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -599,7 +690,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-emerald-800" />
                 <h3 className="text-sm font-bold text-stone-900">
-                  Jejak Audit Immutable ({filteredAudits.length})
+                  Jejak Audit ({filteredAudits.length})
                 </h3>
               </div>
               <div className="flex flex-wrap gap-1">
@@ -626,6 +717,13 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                 ))}
               </div>
             </div>
+
+            <input
+              value={auditSearch}
+              onChange={(e) => setAuditSearch(e.target.value)}
+              placeholder="Cari berdasarkan nama aktor, kode pesanan/batch, atau aktivitas..."
+              className="mt-2.5 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-xs focus:border-emerald-700 focus:outline-none"
+            />
 
             <div className="mt-3 space-y-2">
               {filteredAudits.map((log) => (

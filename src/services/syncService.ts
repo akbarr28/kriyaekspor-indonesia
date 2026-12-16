@@ -268,6 +268,33 @@ export async function processSyncQueue(
   }
 }
 
+export async function resolveConflictUseServer(queueItemId: string): Promise<void> {
+  await db.sync_queue.delete(queueItemId);
+  await pullSnapshotFromServer();
+}
+
+export async function resolveConflictForceRetry(
+  queueItemId: string,
+  user: UserAccount
+): Promise<{ synced: number; conflicts: number; reachable: boolean }> {
+  // Remove stale base_version so server accepts the retried local revision
+  await db.sync_queue.update(queueItemId, {
+    status: 'PENDING',
+    base_version: undefined,
+    conflict_message: undefined,
+  });
+  return processSyncQueue(user);
+}
+
+export async function clearSyncedQueueHistory(): Promise<void> {
+  const syncedIds = (await db.sync_queue.where('status').equals('SYNCED').toArray()).map(
+    (i) => i.id
+  );
+  if (syncedIds.length > 0) {
+    await db.sync_queue.bulkDelete(syncedIds);
+  }
+}
+
 export function triggerFileDownload(filename: string, content: string, mimeType: string): void {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
