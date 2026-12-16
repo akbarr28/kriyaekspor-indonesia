@@ -14,11 +14,16 @@ import {
   Upload,
 } from 'lucide-react';
 import { db } from '../db/database';
-import { createBatchRecord, reviseBatchDocumentRecord } from '../services/batchService';
+import {
+  createBatchRecord,
+  createSupplierRecord,
+  reviseBatchDocumentRecord,
+  updateSupplierClinicRecord,
+} from '../services/batchService';
 import { computeSha256Hex, generateUuid } from '../services/cryptoService';
 import { canCreateMaterialBatch, canVerifyMaterialBatch } from '../services/rbacService';
 import { recordAuditLog } from '../services/syncService';
-import type { MaterialBatch, UserAccount, VerificationStatus } from '../types';
+import type { MaterialBatch, PilotLocation, UserAccount, VerificationStatus } from '../types';
 
 interface Props {
   user: UserAccount;
@@ -58,8 +63,17 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
   const [submittingBatch, setSubmittingBatch] = useState(false);
   const [duplicateAlert, setDuplicateAlert] = useState<string | null>(null);
 
-  // Verifier notes map
+  // Verifier notes map & Dinas clinic state
   const [verifierNoteMap, setVerifierNoteMap] = useState<Record<string, string>>({});
+  const [showNewSupplierForm, setShowNewSupplierForm] = useState(false);
+  const [supName, setSupName] = useState('');
+  const [supLocation, setSupLocation] = useState<PilotLocation>(user.location);
+  const [supFocus, setSupFocus] = useState('');
+  const [supGrace, setSupGrace] = useState('2027-04-30');
+  const [supClinicDate, setSupClinicDate] = useState('2027-01-10');
+  const [editingClinicId, setEditingClinicId] = useState<string | null>(null);
+  const [editClinicDate, setEditClinicDate] = useState('');
+  const [editGraceDate, setEditGraceDate] = useState('');
 
   const batches =
     useLiveQuery(() => db.material_batches.orderBy('created_at').reverse().toArray(), []) ?? [];
@@ -183,16 +197,51 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
   };
 
   const handleCompleteClinicDoc = async (supplierIdTarget: string, docName: string) => {
-    const sup = suppliers.find((s) => s.id === supplierIdTarget);
-    if (!sup) return;
-    const nextCompleted = [...sup.docs_completed, docName];
-    const nextMissing = sup.docs_missing.filter((d) => d !== docName);
-    await db.suppliers.update(sup.id, {
-      docs_completed: nextCompleted,
-      docs_missing: nextMissing,
-      coaching_status: nextMissing.length === 0 ? 'LENGKAP' : 'PEMBINAAN_DINAS',
-    });
-    onNotify(`Klinik Dokumen Dinas: "${docName}" ditandai lengkap untuk ${sup.name}.`);
+    try {
+      const res = await updateSupplierClinicRecord(supplierIdTarget, { complete_doc: docName });
+      onNotify(
+        res.promoted_batches > 0
+          ? `"${docName}" selesai. Seluruh dokumen ${res.item.name} lengkap — ${res.promoted_batches} batch diteruskan ke Lembaga Verifikasi.`
+          : `Klinik Dokumen: "${docName}" ditandai selesai untuk ${res.item.name}.`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal memperbarui status klinik dokumen.');
+    }
+  };
+
+  const handleSaveClinicSchedule = async (supplierIdTarget: string) => {
+    try {
+      const res = await updateSupplierClinicRecord(supplierIdTarget, {
+        next_clinic_date: editClinicDate,
+        grace_period_until: editGraceDate,
+      });
+      setEditingClinicId(null);
+      onNotify(`Jadwal klinik & masa tenggang untuk ${res.item.name} diperbarui.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal memperbarui jadwal klinik.');
+    }
+  };
+
+  const handleCreateSupplier = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const created = await createSupplierRecord({
+        name: supName,
+        scale: 'KECIL',
+        location: supLocation,
+        material_focus: supFocus,
+        grace_period_until: supGrace,
+        next_clinic_date: supClinicDate,
+        docs_completed: ['KTP & Surat Keterangan Desa'],
+        docs_missing: ['Nota Angkutan Kayu Rakyat (NAKR)', 'Deklarasi Kesesuaian Pemasok (DKP)'],
+      });
+      setShowNewSupplierForm(false);
+      setSupName('');
+      setSupFocus('');
+      onNotify(`Pemasok kecil "${created.name}" terdaftar dalam pembinaan Klinik Dokumen Dinas.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal mendaftarkan pemasok.');
+    }
   };
 
   return (
@@ -560,12 +609,101 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
       {/* TAB 2: KLINIK DOKUMEN PEMASOK KECIL */}
       {subtab === 'clinic' && (
         <div className="space-y-3">
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
-            <HeartHandshake className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
-            <div>
-              <strong>Perlindungan Pihak Lemah (Dimensi Social):</strong> Pemasok kecil yang belum memiliki dokumen SVLK lengkap tidak diputus aksesnya dari ekosistem. Dinas Perindustrian mendampingi melalui <strong>Klinik Dokumen</strong> selama masa tenggang pembinaan.
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white p-3.5 text-xs text-stone-700">
+            <div className="flex items-start gap-2.5">
+              <HeartHandshake className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+              <div>
+                Pemasok kecil yang sedang melengkapi dokumen legalitas tetap dapat memasok selama
+                masa tenggang melalui pendampingan <strong>Klinik Dokumen Dinas</strong>.
+              </div>
             </div>
+            {(user.role === 'DINAS' || user.role === 'ADMIN') && (
+              <button
+                onClick={() => setShowNewSupplierForm((v) => !v)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-emerald-900 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-950"
+              >
+                <PlusCircle className="h-3.5 w-3.5" /> Daftarkan Pemasok Kecil
+              </button>
+            )}
           </div>
+
+          {showNewSupplierForm && (user.role === 'DINAS' || user.role === 'ADMIN') && (
+            <form
+              onSubmit={handleCreateSupplier}
+              className="space-y-3 rounded-2xl border border-emerald-300 bg-white p-4 shadow-xs"
+            >
+              <h3 className="text-sm font-bold text-stone-900">
+                Pendaftaran Pemasok Kecil ke Program Pembinaan Dinas
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700">Nama Pemasok / Kelompok Tani</label>
+                  <input
+                    required
+                    value={supName}
+                    onChange={(e) => setSupName(e.target.value)}
+                    placeholder="Contoh: Koperasi Kayu Rakyat Kudus"
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700">Wilayah Sentra</label>
+                  <select
+                    value={supLocation}
+                    onChange={(e) => setSupLocation(e.target.value as PilotLocation)}
+                    className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs"
+                  >
+                    <option value="Jepara">Jepara</option>
+                    <option value="Yogyakarta">Yogyakarta</option>
+                    <option value="Bali">Bali</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-stone-700">Fokus Bahan Baku</label>
+                  <input
+                    required
+                    value={supFocus}
+                    onChange={(e) => setSupFocus(e.target.value)}
+                    placeholder="Contoh: Kayu Jati Rakyat & Mahoni Hutan Desa"
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700">Masa Tenggang Hingga</label>
+                  <input
+                    type="date"
+                    value={supGrace}
+                    onChange={(e) => setSupGrace(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700">Jadwal Klinik Berikutnya</label>
+                  <input
+                    type="date"
+                    value={supClinicDate}
+                    onChange={(e) => setSupClinicDate(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNewSupplierForm(false)}
+                  className="rounded-xl border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-700"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-emerald-900 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-950"
+                >
+                  Daftarkan Pemasok
+                </button>
+              </div>
+            </form>
+          )}
 
           {suppliers.map((sup) => (
             <div
@@ -602,9 +740,61 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
               </div>
 
               {sup.grace_period_until && (
-                <p className="mt-2 text-xs text-amber-800">
-                  Masa tenggang akses pasar hingga: <strong>{sup.grace_period_until}</strong> • Jadwal Klinik Berikutnya: <strong>{sup.next_clinic_date}</strong>
-                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800">
+                  <p>
+                    Masa tenggang hingga: <strong>{sup.grace_period_until}</strong> • Jadwal Klinik:{' '}
+                    <strong>{sup.next_clinic_date ?? '-'}</strong>
+                  </p>
+                  {(user.role === 'DINAS' || user.role === 'ADMIN') && (
+                    <button
+                      onClick={() => {
+                        setEditingClinicId(editingClinicId === sup.id ? null : sup.id);
+                        setEditClinicDate(sup.next_clinic_date ?? '');
+                        setEditGraceDate(sup.grace_period_until ?? '');
+                      }}
+                      className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-50"
+                    >
+                      Atur Jadwal
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {editingClinicId === sup.id && (
+                <div className="mt-2 grid gap-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs sm:grid-cols-3">
+                  <div>
+                    <label className="text-[11px] font-semibold text-stone-700">Masa Tenggang</label>
+                    <input
+                      type="date"
+                      value={editGraceDate}
+                      onChange={(e) => setEditGraceDate(e.target.value)}
+                      className="mt-0.5 w-full rounded-lg border border-stone-300 bg-white px-2 py-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-stone-700">Jadwal Klinik</label>
+                    <input
+                      type="date"
+                      value={editClinicDate}
+                      onChange={(e) => setEditClinicDate(e.target.value)}
+                      className="mt-0.5 w-full rounded-lg border border-stone-300 bg-white px-2 py-1"
+                    />
+                  </div>
+                  <div className="flex items-end justify-end gap-1.5">
+                    <button
+                      onClick={() => setEditingClinicId(null)}
+                      className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-stone-700"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      onClick={() => handleSaveClinicSchedule(sup.id)}
+                      className="rounded-lg bg-emerald-900 px-3 py-1.5 font-semibold text-white"
+                    >
+                      Simpan
+                    </button>
+                  </div>
+                </div>
               )}
 
               <div className="mt-3 grid gap-2 sm:grid-cols-2">

@@ -250,3 +250,190 @@ batchesRouter.patch(
     res.json({ item: formatBatch(updated) });
   }
 );
+
+function formatSupplier(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    scale: String(row.scale),
+    location: String(row.location),
+    material_focus: String(row.material_focus),
+    coaching_status: String(row.coaching_status),
+    grace_period_until: row.grace_period_until ? String(row.grace_period_until) : undefined,
+    next_clinic_date: row.next_clinic_date ? String(row.next_clinic_date) : undefined,
+    docs_completed: JSON.parse(String(row.docs_completed_json || '[]')),
+    docs_missing: JSON.parse(String(row.docs_missing_json || '[]')),
+    version: Number(row.version || 1),
+    updated_at: String(row.updated_at),
+  };
+}
+
+// US-07: Register new supplier into ecosystem / Dinas coaching clinic
+batchesRouter.post(
+  '/suppliers',
+  requireAuth,
+  requireRole('DINAS', 'ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const name = String(req.body?.name || '').trim();
+    const scale = req.body?.scale === 'BESAR' ? 'BESAR' : 'KECIL';
+    const location = String(req.body?.location || user.location).trim();
+    const material_focus = String(req.body?.material_focus || '').trim();
+    const grace_period_until = req.body?.grace_period_until
+      ? String(req.body.grace_period_until)
+      : null;
+    const next_clinic_date = req.body?.next_clinic_date ? String(req.body.next_clinic_date) : null;
+    const docs_completed = Array.isArray(req.body?.docs_completed)
+      ? (req.body.docs_completed as string[]).filter(Boolean)
+      : [];
+    const docs_missing = Array.isArray(req.body?.docs_missing)
+      ? (req.body.docs_missing as string[]).filter(Boolean)
+      : [];
+
+    if (!name || !material_focus) {
+      res.status(400).json({ error: 'Nama pemasok dan fokus bahan wajib diisi.' });
+      return;
+    }
+
+    const id = `sup-${scale.toLowerCase()}-${crypto.randomBytes(3).toString('hex')}`;
+    const coaching_status = docs_missing.length > 0 ? 'PEMBINAAN_DINAS' : 'LENGKAP';
+    const now = new Date().toISOString();
+
+    sqlite
+      .prepare(
+        `INSERT INTO suppliers (
+          id, name, scale, location, material_focus, coaching_status,
+          grace_period_until, next_clinic_date, docs_completed_json, docs_missing_json, version, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+      )
+      .run(
+        id,
+        name,
+        scale,
+        location,
+        material_focus,
+        coaching_status,
+        grace_period_until,
+        next_clinic_date,
+        JSON.stringify(docs_completed),
+        JSON.stringify(docs_missing),
+        now
+      );
+
+    recordServerAudit({
+      actor_id: user.id,
+      actor_name: user.name,
+      actor_role: user.role,
+      action: 'UPDATE_CLINIC',
+      target_entity: 'suppliers',
+      target_id: id,
+      summary: `Mendaftarkan pemasok ${scale} "${name}" (${location}) ke Klinik Dokumen Dinas.`,
+    });
+
+    const created = sqlite
+      .prepare('SELECT * FROM suppliers WHERE id = ?')
+      .get(id) as Record<string, unknown>;
+    res.status(201).json({ item: formatSupplier(created) });
+  }
+);
+
+// US-07: Update Dinas Document Clinic (complete doc, schedule clinic, extend grace period, auto-promote partial batches)
+batchesRouter.patch(
+  '/suppliers/:supplierId/clinic',
+  requireAuth,
+  requireRole('DINAS', 'ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const supplierId = String(req.params.supplierId);
+    const completeDoc = req.body?.complete_doc ? String(req.body.complete_doc).trim() : '';
+    const nextClinicDate =
+      req.body?.next_clinic_date !== undefined
+        ? req.body.next_clinic_date
+          ? String(req.body.next_clinic_date)
+          : null
+        : undefined;
+    const gracePeriodUntil =
+      req.body?.grace_period_until !== undefined
+        ? req.body.grace_period_until
+          ? String(req.body.grace_period_until)
+          : null
+        : undefined;
+
+    const sup = sqlite
+      .prepare('SELECT * FROM suppliers WHERE id = ?')
+      .get(supplierId) as Record<string, unknown> | undefined;
+    if (!sup) {
+      res.status(404).json({ error: 'Pemasok tidak ditemukan.' });
+      return;
+    }
+
+    let docsCompleted = JSON.parse(String(sup.docs_completed_json || '[]')) as string[];
+    let docsMissing = JSON.parse(String(sup.docs_missing_json || '[]')) as string[];
+
+    if (completeDoc && docsMissing.includes(completeDoc)) {
+      docsMissing = docsMissing.filter((d) => d !== completeDoc);
+      docsCompleted = [...docsCompleted, completeDoc];
+    }
+
+    const nextCoachingStatus = docsMissing.length === 0 ? 'LENGKAP' : 'PEMBINAAN_DINAS';
+    const now = new Date().toISOString();
+
+    sqlite
+      .prepare(
+        `UPDATE suppliers SET
+          docs_completed_json = ?,
+          docs_missing_json = ?,
+          coaching_status = ?,
+          next_clinic_date = COALESCE(?, next_clinic_date),
+          grace_period_until = COALESCE(?, grace_period_until),
+          version = version + 1,
+          updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        JSON.stringify(docsCompleted),
+        JSON.stringify(docsMissing),
+        nextCoachingStatus,
+        nextClinicDate !== undefined ? nextClinicDate : null,
+        gracePeriodUntil !== undefined ? gracePeriodUntil : null,
+        now,
+        supplierId
+      );
+
+    // Auto-promote TERVERIFIKASI_BERTAHAP batches when all coaching docs are complete
+    let promotedCount = 0;
+    if (nextCoachingStatus === 'LENGKAP') {
+      const changed = sqlite
+        .prepare(
+          `UPDATE material_batches SET
+            is_partial_doc = 0,
+            verification_status = 'MENUNGGU_VERIFIKASI',
+            verifier_notes = 'Dokumen pembinaan Dinas telah lengkap; masuk antrean pengesahan Lembaga Verifikasi.',
+            version = version + 1,
+            updated_at = ?
+           WHERE supplier_id = ? AND verification_status = 'TERVERIFIKASI_BERTAHAP'`
+        )
+        .run(now, supplierId);
+      promotedCount = Number(changed.changes || 0);
+    }
+
+    recordServerAudit({
+      actor_id: user.id,
+      actor_name: user.name,
+      actor_role: user.role,
+      action: 'UPDATE_CLINIC',
+      target_entity: 'suppliers',
+      target_id: supplierId,
+      summary: completeDoc
+        ? `Klinik Dokumen Dinas: menandai "${completeDoc}" selesai untuk ${sup.name}${
+            promotedCount > 0 ? ` (${promotedCount} batch bertahap diteruskan ke Lembaga Verifikasi).` : '.'
+          }`
+        : `Memperbarui jadwal Klinik Dokumen / masa tenggang untuk ${sup.name}.`,
+    });
+
+    const updated = sqlite
+      .prepare('SELECT * FROM suppliers WHERE id = ?')
+      .get(supplierId) as Record<string, unknown>;
+    res.json({ item: formatSupplier(updated), promoted_batches: promotedCount });
+  }
+);

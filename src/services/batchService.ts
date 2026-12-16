@@ -1,5 +1,5 @@
 import { db } from '../db/database';
-import type { MaterialBatch, UserAccount, VerificationStatus } from '../types';
+import type { MaterialBatch, PilotLocation, Supplier, UserAccount, VerificationStatus } from '../types';
 import { ApiError, apiRequest, uploadFileToServer } from './apiClient';
 import { computeSha256Hex, generateUuid } from './cryptoService';
 import { enqueueOfflineMutation, pullSnapshotFromServer, recordAuditLog } from './syncService';
@@ -231,4 +231,43 @@ export async function reviseBatchDocumentRecord(
   });
 
   return { item: updated, synced: false };
+}
+
+export async function createSupplierRecord(input: {
+  name: string;
+  scale: 'KECIL' | 'BESAR';
+  location: PilotLocation;
+  material_focus: string;
+  grace_period_until?: string;
+  next_clinic_date?: string;
+  docs_completed: string[];
+  docs_missing: string[];
+}): Promise<Supplier> {
+  const resp = await apiRequest<{ item: Supplier }>('/api/batches/suppliers', {
+    method: 'POST',
+    body: input,
+  });
+  await db.suppliers.put(resp.item);
+  await pullSnapshotFromServer();
+  return resp.item;
+}
+
+export async function updateSupplierClinicRecord(
+  supplierId: string,
+  payload: {
+    complete_doc?: string;
+    next_clinic_date?: string;
+    grace_period_until?: string;
+  }
+): Promise<{ item: Supplier; promoted_batches: number }> {
+  const resp = await apiRequest<{ item: Supplier; promoted_batches: number }>(
+    `/api/batches/suppliers/${supplierId}/clinic`,
+    {
+      method: 'PATCH',
+      body: payload,
+    }
+  );
+  await db.suppliers.put(resp.item);
+  await pullSnapshotFromServer();
+  return resp;
 }
