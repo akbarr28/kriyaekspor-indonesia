@@ -27,7 +27,9 @@ import {
   advanceOrderStatusRecord,
   approveOrderSpecRecord,
   createOrderRecord,
+  createWorkAllocationRecord,
   decideOrderRecord,
+  updateWorkAllocationStatusRecord,
 } from '../services/orderService';
 import { enqueueOfflineMutation, recordAuditLog } from '../services/syncService';
 import type { Order, OrderStatus, PilotLocation, UserAccount } from '../types';
@@ -329,26 +331,28 @@ export const OrdersAndQcView: React.FC<Props> = ({
 
   const handleAddAllocation = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ws = workshops.find((w) => w.id === allocWorkshopId);
-    const ord = orders.find((o) => o.id === allocOrderId);
-    if (!ws || !ord) return;
-    await db.work_allocations.add({
-      id: generateUuid(),
-      order_id: ord.id,
-      workshop_id: ws.id,
-      workshop_name: ws.name,
-      location: ws.location,
-      allocated_qty: allocQty,
-      status: 'DITUGASKAN',
-    });
-    await recordAuditLog({
-      user,
-      action: 'WORK_ALLOCATION',
-      target_entity: 'orders',
-      target_id: ord.order_code,
-      summary: `Membagi ${allocQty} unit dari ${ord.order_code} ke ${ws.name}.`,
-    });
-    onNotify(`Sub-tugas ${allocQty} unit dialokasikan ke ${ws.name}.`);
+    try {
+      const created = await createWorkAllocationRecord(allocOrderId, allocWorkshopId, allocQty);
+      onNotify(`Sub-tugas ${created.allocated_qty} unit dialokasikan ke ${created.workshop_name}.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal mengalokasikan pekerjaan.');
+    }
+  };
+
+  const handleAdvanceAllocation = async (
+    allocId: string,
+    nextStatus: 'PROSES' | 'SELESAI'
+  ) => {
+    try {
+      const res = await updateWorkAllocationStatusRecord(allocId, nextStatus);
+      onNotify(
+        res.parent_auto_siap_qc
+          ? `Seluruh sub-tugas selesai! Pesanan induk otomatis berstatus SIAP QC.`
+          : `Status sub-tugas ${res.item.workshop_name} diperbarui ke ${nextStatus}.`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal memperbarui status sub-tugas.');
+    }
   };
 
   const handleCreateConsolidation = async () => {
@@ -1062,44 +1066,93 @@ export const OrdersAndQcView: React.FC<Props> = ({
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
             <h3 className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
               <Split className="h-4 w-4 text-emerald-700" />
-              Pembagian Kerja Antar-Bengkel (FR-04)
+              Pembagian Kerja Antar-Bengkel
             </h3>
             <p className="mt-0.5 text-xs text-stone-500">
-              Memecah pesanan ekspor bervolume besar agar selesai lebih cepat dan merata ke bengkel kecil.
+              Pecah pesanan ekspor bervolume besar ke beberapa bengkel sesuai sisa kapasitasnya.
             </p>
 
             <div className="mt-3 space-y-2">
-              {allocations.map((al) => {
-                const ord = orders.find((o) => o.id === al.order_id);
-                return (
-                  <div
-                    key={al.id}
-                    className="flex items-center justify-between rounded-xl border border-stone-100 bg-stone-50 px-3 py-2 text-xs"
-                  >
-                    <div>
-                      <span className="font-bold text-stone-900">{ord?.order_code ?? al.order_id}</span>{' '}
-                      → <strong>{al.workshop_name}</strong> ({al.location})
+              {allocations
+                .filter((al) =>
+                  user.role === 'PERAJIN' && user.workshop_id
+                    ? al.workshop_id === user.workshop_id
+                    : true
+                )
+                .map((al) => {
+                  const ord = orders.find((o) => o.id === al.order_id);
+                  const canUpdateSubtask =
+                    user.role === 'ADMIN' ||
+                    (user.role === 'PERAJIN' && user.workshop_id === al.workshop_id);
+                  return (
+                    <div
+                      key={al.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-100 bg-stone-50 px-3 py-2.5 text-xs"
+                    >
+                      <div>
+                        <span className="font-bold text-stone-900">
+                          {ord?.order_code ?? al.order_id}
+                        </span>{' '}
+                        → <strong>{al.workshop_name}</strong> ({al.location})
+                        <span className="ml-2 text-stone-500">· {al.allocated_qty} unit</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            al.status === 'SELESAI'
+                              ? 'bg-emerald-100 text-emerald-900'
+                              : al.status === 'PROSES'
+                              ? 'bg-indigo-100 text-indigo-800'
+                              : 'bg-stone-200 text-stone-700'
+                          }`}
+                        >
+                          {al.status}
+                        </span>
+                        {canUpdateSubtask && al.status === 'DITUGASKAN' && (
+                          <button
+                            onClick={() => handleAdvanceAllocation(al.id, 'PROSES')}
+                            className="rounded-lg bg-emerald-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-900"
+                          >
+                            Mulai Kerjakan
+                          </button>
+                        )}
+                        {canUpdateSubtask && al.status === 'PROSES' && (
+                          <button
+                            onClick={() => handleAdvanceAllocation(al.id, 'SELESAI')}
+                            className="rounded-lg bg-emerald-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-900"
+                          >
+                            Tandai Selesai
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-900">
-                      {al.allocated_qty} unit • {al.status}
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                })}
             </div>
 
             {canManageWorkAllocationAndConsolidation(user) && (
-              <form onSubmit={handleAddAllocation} className="mt-3 grid gap-2 border-t border-stone-100 pt-3 sm:grid-cols-4">
+              <form
+                onSubmit={handleAddAllocation}
+                className="mt-3 grid gap-2 border-t border-stone-100 pt-3 sm:grid-cols-4"
+              >
                 <select
                   value={allocOrderId}
                   onChange={(e) => setAllocOrderId(e.target.value)}
                   className="rounded-xl border border-stone-300 px-2.5 py-2 text-xs"
                 >
-                  {orders.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.order_code} ({o.quantity}u)
-                    </option>
-                  ))}
+                  {orders
+                    .filter((o) => !['TERKIRIM', 'DITOLAK', 'LULUS_QC'].includes(o.status))
+                    .map((o) => {
+                      const allocated = allocations
+                        .filter((a) => a.order_id === o.id)
+                        .reduce((s, a) => s + a.allocated_qty, 0);
+                      const rem = Math.max(0, o.quantity - allocated);
+                      return (
+                        <option key={o.id} value={o.id}>
+                          {o.order_code} (sisa {rem}/{o.quantity}u)
+                        </option>
+                      );
+                    })}
                 </select>
                 <select
                   value={allocWorkshopId}
@@ -1108,7 +1161,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                 >
                   {workshops.map((w) => (
                     <option key={w.id} value={w.id}>
-                      {w.name} ({w.location})
+                      {w.name} (slot {Math.max(0, w.weekly_capacity_units - w.used_capacity_units)}u)
                     </option>
                   ))}
                 </select>

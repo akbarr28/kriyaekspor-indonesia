@@ -1,5 +1,5 @@
 import { db } from '../db/database';
-import type { Order, UserAccount } from '../types';
+import type { Order, UserAccount, WorkAllocation } from '../types';
 import { ApiError, apiRequest } from './apiClient';
 import { generateUuid } from './cryptoService';
 import { enqueueOfflineMutation, pullSnapshotFromServer, recordAuditLog } from './syncService';
@@ -353,4 +353,34 @@ export async function advanceOrderStatusRecord(
   });
 
   return { item: updated, synced: false };
+}
+
+export async function createWorkAllocationRecord(
+  orderId: string,
+  workshopId: string,
+  allocatedQty: number
+): Promise<WorkAllocation> {
+  const resp = await apiRequest<{ item: WorkAllocation }>(`/api/orders/${orderId}/allocations`, {
+    method: 'POST',
+    body: { workshop_id: workshopId, allocated_qty: allocatedQty },
+  });
+  await db.work_allocations.put(resp.item);
+  await pullSnapshotFromServer();
+  return resp.item;
+}
+
+export async function updateWorkAllocationStatusRecord(
+  allocationId: string,
+  status: WorkAllocation['status']
+): Promise<{ item: WorkAllocation; parent_auto_siap_qc: boolean }> {
+  const resp = await apiRequest<{ item: WorkAllocation; parent_auto_siap_qc: boolean }>(
+    `/api/orders/allocations/${allocationId}`,
+    {
+      method: 'PATCH',
+      body: { status },
+    }
+  );
+  await db.work_allocations.put(resp.item);
+  await pullSnapshotFromServer();
+  return resp;
 }

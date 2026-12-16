@@ -495,3 +495,163 @@ ordersRouter.patch(
     res.json({ item: formatOrder(updated) });
   }
 );
+
+// US-13: Split large order into multi-workshop work allocations (ADMIN only)
+ordersRouter.post(
+  '/:id/allocations',
+  requireAuth,
+  requireRole('ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const orderId = String(req.params.id);
+    const workshopId = String(req.body?.workshop_id || '').trim();
+    const allocatedQty = Number(req.body?.allocated_qty);
+
+    if (!Number.isFinite(allocatedQty) || allocatedQty < 1) {
+      res.status(400).json({ error: 'Kuantitas alokasi minimal 1 unit.' });
+      return;
+    }
+
+    const order = sqlite
+      .prepare('SELECT * FROM orders WHERE id = ?')
+      .get(orderId) as Record<string, unknown> | undefined;
+    if (!order) {
+      res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+      return;
+    }
+    if (['TERKIRIM', 'DITOLAK', 'LULUS_QC'].includes(String(order.status))) {
+      res.status(400).json({ error: 'Pesanan dengan status saat ini tidak dapat dibagi kerjanya.' });
+      return;
+    }
+
+    const workshop = sqlite
+      .prepare('SELECT * FROM workshops WHERE id = ?')
+      .get(workshopId) as Record<string, unknown> | undefined;
+    if (!workshop) {
+      res.status(404).json({ error: 'Bengkel tujuan tidak ditemukan.' });
+      return;
+    }
+
+    const existingSumRow = sqlite
+      .prepare('SELECT COALESCE(SUM(allocated_qty), 0) as total FROM work_allocations WHERE order_id = ?')
+      .get(orderId) as { total: number };
+    const remainingToAllocate = Number(order.quantity) - Number(existingSumRow.total || 0);
+    if (allocatedQty > remainingToAllocate) {
+      res.status(400).json({
+        error: `Kuantitas melebihi sisa yang belum dialokasikan (${remainingToAllocate} unit tersisa dari ${order.quantity} unit).`,
+      });
+      return;
+    }
+
+    const id = `alc-${crypto.randomBytes(4).toString('hex')}`;
+    const now = new Date().toISOString();
+
+    sqlite
+      .prepare(
+        `INSERT INTO work_allocations (id, order_id, workshop_id, workshop_name, location, allocated_qty, status, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'DITUGASKAN', ?)`
+      )
+      .run(
+        id,
+        orderId,
+        workshopId,
+        String(workshop.name),
+        String(workshop.location),
+        allocatedQty,
+        now
+      );
+
+    const nextUsed = Math.min(
+      Number(workshop.weekly_capacity_units),
+      Number(workshop.used_capacity_units) + allocatedQty
+    );
+    sqlite
+      .prepare(
+        'UPDATE workshops SET used_capacity_units = ?, is_active_30d = 1, version = version + 1, updated_at = ? WHERE id = ?'
+      )
+      .run(nextUsed, now, workshopId);
+
+    recordServerAudit({
+      actor_id: user.id,
+      actor_name: user.name,
+      actor_role: user.role,
+      action: 'WORK_ALLOCATION',
+      target_entity: 'orders',
+      target_id: String(order.order_code),
+      summary: `Membagi ${allocatedQty} unit dari ${order.order_code} ke ${workshop.name} (${workshop.location}).`,
+    });
+
+    const created = sqlite.prepare('SELECT * FROM work_allocations WHERE id = ?').get(id);
+    res.status(201).json({ item: created });
+  }
+);
+
+// US-13: Update sub-task allocation progress (owning PERAJIN or ADMIN) + auto-aggregate parent order
+ordersRouter.patch(
+  '/allocations/:allocationId',
+  requireAuth,
+  requireRole('PERAJIN', 'ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const allocId = String(req.params.allocationId);
+    const nextStatus = String(req.body?.status || '').toUpperCase();
+
+    if (!['DITUGASKAN', 'PROSES', 'SELESAI'].includes(nextStatus)) {
+      res.status(400).json({ error: 'Status alokasi harus DITUGASKAN, PROSES, atau SELESAI.' });
+      return;
+    }
+
+    const alloc = sqlite
+      .prepare('SELECT * FROM work_allocations WHERE id = ?')
+      .get(allocId) as Record<string, unknown> | undefined;
+    if (!alloc) {
+      res.status(404).json({ error: 'Sub-tugas alokasi tidak ditemukan.' });
+      return;
+    }
+
+    if (user.role === 'PERAJIN' && user.workshop_id !== alloc.workshop_id) {
+      res.status(403).json({ error: 'Hanya bengkel yang ditugaskan yang dapat memperbarui sub-tugas ini.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    sqlite
+      .prepare('UPDATE work_allocations SET status = ?, updated_at = ? WHERE id = ?')
+      .run(nextStatus, now, allocId);
+
+    const allForOrder = sqlite
+      .prepare('SELECT status FROM work_allocations WHERE order_id = ?')
+      .all(String(alloc.order_id)) as { status: string }[];
+    const parentOrder = sqlite
+      .prepare('SELECT id, order_code, status FROM orders WHERE id = ?')
+      .get(String(alloc.order_id)) as { id: string; order_code: string; status: string } | undefined;
+
+    let parentAutoAdvanced = false;
+    if (
+      parentOrder &&
+      allForOrder.length > 0 &&
+      allForOrder.every((a) => a.status === 'SELESAI') &&
+      ['DITERIMA', 'BAHAN_SIAP', 'PRODUKSI', 'PENGERINGAN'].includes(parentOrder.status)
+    ) {
+      sqlite
+        .prepare("UPDATE orders SET status = 'SIAP_QC', version = version + 1, updated_at = ? WHERE id = ?")
+        .run(now, parentOrder.id);
+      parentAutoAdvanced = true;
+    }
+
+    recordServerAudit({
+      actor_id: user.id,
+      actor_name: user.name,
+      actor_role: user.role,
+      action: 'WORK_ALLOCATION',
+      target_entity: 'work_allocations',
+      target_id: parentOrder?.order_code ?? allocId,
+      summary: `Sub-tugas ${alloc.workshop_name} (${alloc.allocated_qty} unit) diperbarui ke ${nextStatus}${
+        parentAutoAdvanced ? ' — seluruh sub-tugas selesai, pesanan induk siap QC.' : '.'
+      }`,
+    });
+
+    const updated = sqlite.prepare('SELECT * FROM work_allocations WHERE id = ?').get(allocId);
+    res.json({ item: updated, parent_auto_siap_qc: parentAutoAdvanced });
+  }
+);
