@@ -115,8 +115,18 @@ export function canViewMovDashboard(user: UserAccount): boolean {
   return user.role === 'ADMIN' || user.role === 'DINAS' || user.role === 'VERIFIER';
 }
 
+export function canRequestDesignAccess(user: UserAccount): boolean {
+  return user.role === 'PERAJIN' || user.role === 'EKSPORTIR';
+}
+
+export function isOfflineFieldRole(role: UserRole): boolean {
+  return role === 'PERAJIN' || role === 'PEMASOK' || role === 'ADMIN';
+}
+
 export type MainTabId = 'home' | 'orders' | 'batches' | 'designs' | 'more';
-export type MoreSubtabId = 'workshops' | 'margin' | 'mov' | 'audit';
+export type MoreSubtabId = 'workshops' | 'margin' | 'mov' | 'sync' | 'audit';
+export type OrderSubtabId = 'list' | 'qc' | 'allocations' | 'consolidation';
+export type BatchSubtabId = 'list' | 'clinic';
 
 export function getAllowedMainTabs(role: UserRole): MainTabId[] {
   switch (role) {
@@ -140,19 +150,49 @@ export function getAllowedMainTabs(role: UserRole): MainTabId[] {
 export function getAllowedMoreSubtabs(role: UserRole): MoreSubtabId[] {
   switch (role) {
     case 'PERAJIN':
-      return ['margin', 'workshops', 'audit'];
+      return ['margin', 'workshops', 'sync'];
     case 'DESAINER':
       return ['audit'];
     case 'PEMASOK':
-      return ['audit'];
+      return ['sync'];
     case 'EKSPORTIR':
-      return ['workshops', 'audit'];
+      return ['workshops'];
     case 'VERIFIER':
       return ['mov', 'audit'];
     case 'DINAS':
       return ['mov', 'workshops', 'audit'];
     case 'ADMIN':
-      return ['mov', 'workshops', 'audit'];
+      return ['mov', 'workshops', 'sync', 'audit'];
+  }
+}
+
+export function getAllowedOrderSubtabs(role: UserRole): OrderSubtabId[] {
+  switch (role) {
+    case 'EKSPORTIR':
+      return ['list'];
+    case 'PERAJIN':
+      return ['list', 'qc', 'allocations'];
+    case 'ADMIN':
+      return ['list', 'qc', 'allocations', 'consolidation'];
+    default:
+      return ['list'];
+  }
+}
+
+export function getAllowedBatchSubtabs(role: UserRole): BatchSubtabId[] {
+  switch (role) {
+    case 'VERIFIER':
+    case 'EKSPORTIR':
+    case 'PERAJIN':
+      return ['list'];
+    case 'PEMASOK':
+      return ['list', 'clinic'];
+    case 'DINAS':
+      return ['clinic', 'list'];
+    case 'ADMIN':
+      return ['list', 'clinic'];
+    default:
+      return ['list'];
   }
 }
 

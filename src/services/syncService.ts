@@ -63,48 +63,82 @@ export async function applySnapshotToIndexedDB(snapshot: ServerSnapshot): Promis
       db.audit_logs,
     ],
     async () => {
-      const pendingWorkshops = pendingIdsByEntity.get('workshops') ?? new Set();
-      await db.workshops.bulkPut(snapshot.workshops.filter((w) => !pendingWorkshops.has(w.id)));
+      const syncEntityTable = async <T extends { id: string }>(
+        table: {
+          toArray: () => Promise<T[]>;
+          clear: () => Promise<void>;
+          bulkPut: (items: T[]) => Promise<unknown>;
+        },
+        serverItems: T[],
+        pendingIds: Set<string>
+      ) => {
+        if (pendingIds.size === 0) {
+          await table.clear();
+          if (serverItems.length > 0) await table.bulkPut(serverItems);
+          return;
+        }
+        const existingLocal = await table.toArray();
+        const preservedPending = existingLocal.filter((row) => pendingIds.has(row.id));
+        const serverWithoutPending = serverItems.filter((row) => !pendingIds.has(row.id));
+        await table.clear();
+        await table.bulkPut([...serverWithoutPending, ...preservedPending]);
+      };
+
+      await syncEntityTable(
+        db.workshops,
+        snapshot.workshops,
+        pendingIdsByEntity.get('workshops') ?? new Set()
+      );
 
       await db.designs.clear();
-      await db.designs.bulkPut(snapshot.designs);
+      if (snapshot.designs.length > 0) await db.designs.bulkPut(snapshot.designs);
 
       await db.design_access_grants.clear();
-      await db.design_access_grants.bulkPut(snapshot.design_access_grants);
+      if (snapshot.design_access_grants.length > 0) {
+        await db.design_access_grants.bulkPut(snapshot.design_access_grants);
+      }
 
       await db.suppliers.clear();
-      await db.suppliers.bulkPut(snapshot.suppliers);
+      if (snapshot.suppliers.length > 0) await db.suppliers.bulkPut(snapshot.suppliers);
 
-      const pendingBatches = pendingIdsByEntity.get('material_batches') ?? new Set();
-      await db.material_batches.bulkPut(
-        snapshot.material_batches.filter((b) => !pendingBatches.has(b.id))
+      await syncEntityTable(
+        db.material_batches,
+        snapshot.material_batches,
+        pendingIdsByEntity.get('material_batches') ?? new Set()
       );
 
       await db.verification_records.clear();
-      await db.verification_records.bulkPut(snapshot.verification_records);
+      if (snapshot.verification_records.length > 0) {
+        await db.verification_records.bulkPut(snapshot.verification_records);
+      }
 
-      const pendingOrders = pendingIdsByEntity.get('orders') ?? new Set();
-      await db.orders.bulkPut(snapshot.orders.filter((o) => !pendingOrders.has(o.id)));
+      await syncEntityTable(
+        db.orders,
+        snapshot.orders,
+        pendingIdsByEntity.get('orders') ?? new Set()
+      );
 
       await db.work_allocations.clear();
-      await db.work_allocations.bulkPut(snapshot.work_allocations);
+      if (snapshot.work_allocations.length > 0) {
+        await db.work_allocations.bulkPut(snapshot.work_allocations);
+      }
 
-      const pendingQc = pendingIdsByEntity.get('qc_inspections') ?? new Set();
-      await db.qc_inspections.bulkPut(snapshot.qc_inspections.filter((q) => !pendingQc.has(q.id)));
+      await syncEntityTable(
+        db.qc_inspections,
+        snapshot.qc_inspections,
+        pendingIdsByEntity.get('qc_inspections') ?? new Set()
+      );
 
       await db.shipment_consolidations.clear();
-      await db.shipment_consolidations.bulkPut(snapshot.shipment_consolidations);
-
-      // Strict Tier-3 isolation: always replace local private costs with what the server authorized
-      const pendingCosts = pendingIdsByEntity.get('workshop_private_costs') ?? new Set();
-      if (pendingCosts.size === 0) {
-        await db.workshop_private_costs.clear();
-        await db.workshop_private_costs.bulkPut(snapshot.workshop_private_costs);
-      } else {
-        await db.workshop_private_costs.bulkPut(
-          snapshot.workshop_private_costs.filter((c) => !pendingCosts.has(c.id))
-        );
+      if (snapshot.shipment_consolidations.length > 0) {
+        await db.shipment_consolidations.bulkPut(snapshot.shipment_consolidations);
       }
+
+      await syncEntityTable(
+        db.workshop_private_costs,
+        snapshot.workshop_private_costs,
+        pendingIdsByEntity.get('workshop_private_costs') ?? new Set()
+      );
 
       await db.anonymized_margins.clear();
       if (snapshot.anonymized_margins?.length) {
@@ -112,7 +146,7 @@ export async function applySnapshotToIndexedDB(snapshot: ServerSnapshot): Promis
       }
 
       await db.audit_logs.clear();
-      await db.audit_logs.bulkPut(snapshot.audit_logs);
+      if (snapshot.audit_logs.length > 0) await db.audit_logs.bulkPut(snapshot.audit_logs);
     }
   );
 }

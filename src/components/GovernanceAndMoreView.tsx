@@ -394,7 +394,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
 
   return (
     <div className="space-y-4">
-      {/* Sub-navigation pills filtered by RBAC */}
+      {/* Sub-navigation pills filtered strictly by API_CONTRACT.md Table 2.1 */}
       {allowedSubtabs.length > 1 && (
         <div
           className="grid gap-1.5 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-2xs"
@@ -405,7 +405,12 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
               { key: 'mov' as const, label: 'Dashboard MOV', icon: BarChart3 },
               { key: 'margin' as const, label: 'HPP Privat', icon: Lock },
               { key: 'workshops' as const, label: 'Bengkel', icon: Building2 },
-              { key: 'audit' as const, label: 'Audit & Sync', icon: Activity },
+              { key: 'sync' as const, label: 'Sync Offline', icon: RefreshCw },
+              {
+                key: 'audit' as const,
+                label: user.role === 'DESAINER' ? 'Log Akses IP' : 'Audit Log',
+                icon: Activity,
+              },
             ] as const
           )
             .filter((tab) => allowedSubtabs.includes(tab.key))
@@ -641,8 +646,8 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
         <WorkshopsSection user={user} isOffline={isOffline} onNotify={onNotify} />
       )}
 
-      {/* ================= SUBTAB 4: AUDIT LOG & SYNC QUEUE ================= */}
-      {subtab === 'audit' && (
+      {/* ================= SUBTAB 4: ANTREAN SINKRONISASI OFFLINE (PERAJIN / PEMASOK / ADMIN) ================= */}
+      {subtab === 'sync' && allowedSubtabs.includes('sync') && (
         <div className="space-y-4">
           {/* Sync Queue & Conflict Resolution Inspector (US-10) */}
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
@@ -754,39 +759,47 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
               </div>
             )}
           </div>
+        </div>
+      )}
 
-          {/* Immutable Audit Log */}
+      {/* ================= SUBTAB 5: AUDIT LOG (ADMIN / DINAS / VERIFIER / DESAINER IP ONLY) ================= */}
+      {subtab === 'audit' && allowedSubtabs.includes('audit') && (
+        <div className="space-y-4">
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-emerald-800" />
                 <h3 className="text-sm font-bold text-stone-900">
-                  Jejak Audit ({filteredAudits.length})
+                  {user.role === 'DESAINER'
+                    ? `Log Akses IP Desain Anda (${filteredAudits.length})`
+                    : `Jejak Audit Sistem (${filteredAudits.length})`}
                 </h3>
               </div>
-              <div className="flex flex-wrap gap-1">
-                {(
-                  [
-                    ['ALL', 'Semua'],
-                    ['IP', 'IP Desain'],
-                    ['VERIF', 'Legalitas'],
-                    ['OPS', 'Operasional'],
-                    ['SYNC', 'Privasi/Sync'],
-                  ] as const
-                ).map(([k, label]) => (
-                  <button
-                    key={k}
-                    onClick={() => setAuditFilter(k)}
-                    className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${
-                      auditFilter === k
-                        ? 'bg-stone-900 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              {user.role !== 'DESAINER' && (
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      ['ALL', 'Semua'],
+                      ['IP', 'IP Desain'],
+                      ['VERIF', 'Legalitas'],
+                      ['OPS', 'Operasional'],
+                      ['SYNC', 'Privasi/Sync'],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <button
+                      key={k}
+                      onClick={() => setAuditFilter(k)}
+                      className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                        auditFilter === k
+                          ? 'bg-stone-900 text-white'
+                          : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <input

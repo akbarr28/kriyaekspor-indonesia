@@ -24,7 +24,12 @@ import {
   updateSupplierClinicRecord,
 } from '../services/batchService';
 import { computeSha256Hex } from '../services/cryptoService';
-import { canCreateMaterialBatch, canVerifyMaterialBatch } from '../services/rbacService';
+import {
+  type BatchSubtabId,
+  canCreateMaterialBatch,
+  canVerifyMaterialBatch,
+  getAllowedBatchSubtabs,
+} from '../services/rbacService';
 import type { MaterialBatch, PilotLocation, UserAccount, VerificationStatus } from '../types';
 
 interface Props {
@@ -48,9 +53,13 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
   initialSubtab,
   onNotify,
 }) => {
-  const [subtab, setSubtab] = useState<'list' | 'clinic'>(
-    initialSubtab === 'clinic' ? 'clinic' : 'list'
-  );
+  const allowedBatchSubtabs = getAllowedBatchSubtabs(user.role);
+  const resolvedBatchInitial: BatchSubtabId =
+    initialSubtab && allowedBatchSubtabs.includes(initialSubtab as BatchSubtabId)
+      ? (initialSubtab as BatchSubtabId)
+      : allowedBatchSubtabs[0];
+
+  const [subtab, setSubtab] = useState<BatchSubtabId>(resolvedBatchInitial);
   const [showNewForm, setShowNewForm] = useState(false);
 
   // Batch form state
@@ -105,8 +114,8 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
     try {
       const res = await createBatchRecord(
         {
-          supplier_id: supplierId,
-          workshop_id: workshopId,
+          supplier_id: user.supplier_id || supplierId || suppliers[0]?.id || '',
+          workshop_id: user.workshop_id || workshopId || workshops[0]?.id || '',
           material_type: materialType,
           volume_m3: parseFloat(volume) || 1.0,
           is_partial_doc: isPartialDoc,
@@ -229,25 +238,28 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
 
   return (
     <div className="space-y-4">
-      {/* Sub-navigation */}
-      <div className="flex gap-1.5 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-2xs">
-        <button
-          onClick={() => setSubtab('list')}
-          className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-            subtab === 'list' ? 'bg-emerald-900 text-white' : 'text-stone-600 hover:bg-stone-100'
-          }`}
-        >
-          Batch Asal Bahan & Verifikasi ({batches.length})
-        </button>
-        <button
-          onClick={() => setSubtab('clinic')}
-          className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-            subtab === 'clinic' ? 'bg-emerald-900 text-white' : 'text-stone-600 hover:bg-stone-100'
-          }`}
-        >
-          Klinik Dokumen Pemasok Kecil
-        </button>
-      </div>
+      {/* Sub-navigation strictly scoped per API_CONTRACT.md Table 2.1 */}
+      {allowedBatchSubtabs.length > 1 && (
+        <div className="flex gap-1.5 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-2xs">
+          {allowedBatchSubtabs.map((tabKey) => (
+            <button
+              key={tabKey}
+              onClick={() => setSubtab(tabKey)}
+              className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                subtab === tabKey
+                  ? 'bg-emerald-900 text-white'
+                  : 'text-stone-600 hover:bg-stone-100'
+              }`}
+            >
+              {tabKey === 'list'
+                ? `Batch Asal Bahan (${batches.length})`
+                : user.role === 'PEMASOK'
+                ? 'Status Pembinaan Klinik'
+                : 'Klinik Dokumen Pemasok Kecil'}
+            </button>
+          ))}
+        </div>
+      )}
 
       {subtab === 'list' && (
         <div className="space-y-3">
@@ -521,9 +533,10 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                   )}
 
                 {/* Exclusive Verification Actions for VERIFIER (locked once SAH or DITOLAK) */}
-                {b.verification_status !== 'SAH' && b.verification_status !== 'DITOLAK' && (
-                  <div className="mt-3 border-t border-stone-100 pt-3">
-                    {canVerifyMaterialBatch(user) ? (
+                {canVerifyMaterialBatch(user) &&
+                  b.verification_status !== 'SAH' &&
+                  b.verification_status !== 'DITOLAK' && (
+                    <div className="mt-3 border-t border-stone-100 pt-3">
                       <div className="space-y-2">
                         <input
                           value={verifierNoteMap[b.id] ?? ''}
@@ -558,14 +571,8 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                           </button>
                         </div>
                       </div>
-                    ) : (
-                      <div className="inline-flex items-center gap-1.5 rounded-lg bg-stone-100 px-2.5 py-1.5 text-[11px] font-medium text-stone-500">
-                        <Lock className="h-3.5 w-3.5" />
-                        Pengesahan legalitas hanya dapat dilakukan oleh Lembaga Verifikasi.
-                      </div>
-                    )}
-                  </div>
-                )}
+                    </div>
+                  )}
               </div>
             ))}
           </div>

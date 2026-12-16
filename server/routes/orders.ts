@@ -59,25 +59,34 @@ function diffDays(startIsoDate: string, endIsoDate: string): number {
   return Math.max(1, Math.round((e - s) / (1000 * 60 * 60 * 24)));
 }
 
-// List orders (authenticated)
-ordersRouter.get('/', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  const user = req.user!;
-  const rows =
-    user.role === 'PERAJIN' && user.workshop_id
-      ? (sqlite
-          .prepare(
-            `SELECT DISTINCT o.* FROM orders o
-             LEFT JOIN work_allocations a ON a.order_id = o.id
-             WHERE o.primary_workshop_id = ? OR a.workshop_id = ?
-             ORDER BY o.order_code DESC`
-          )
-          .all(user.workshop_id, user.workshop_id) as Record<string, unknown>[])
-      : (sqlite.prepare('SELECT * FROM orders ORDER BY order_code DESC').all() as Record<
-          string,
-          unknown
-        >[]);
-  res.json({ items: rows.map(formatOrder) });
-});
+// List orders (authenticated, strictly role-scoped)
+ordersRouter.get(
+  '/',
+  requireAuth,
+  requireRole('PERAJIN', 'EKSPORTIR', 'ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const rows =
+      user.role === 'PERAJIN' && user.workshop_id
+        ? (sqlite
+            .prepare(
+              `SELECT DISTINCT o.* FROM orders o
+               LEFT JOIN work_allocations a ON a.order_id = o.id
+               WHERE o.primary_workshop_id = ? OR a.workshop_id = ?
+               ORDER BY o.order_code DESC`
+            )
+            .all(user.workshop_id, user.workshop_id) as Record<string, unknown>[])
+        : user.role === 'EKSPORTIR'
+        ? (sqlite
+            .prepare('SELECT * FROM orders WHERE exporter_id = ? ORDER BY order_code DESC')
+            .all(user.id) as Record<string, unknown>[])
+        : (sqlite.prepare('SELECT * FROM orders ORDER BY order_code DESC').all() as Record<
+            string,
+            unknown
+          >[]);
+    res.json({ items: rows.map(formatOrder) });
+  }
+);
 
 // US-04: Create new RFQ / Order with v1 specification
 ordersRouter.post(

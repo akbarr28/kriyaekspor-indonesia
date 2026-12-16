@@ -24,7 +24,7 @@ import {
   requestDesignAccess,
   updateDesignRecord,
 } from '../services/designService';
-import { canViewFullDesignBlueprint } from '../services/rbacService';
+import { canRequestDesignAccess, canViewFullDesignBlueprint } from '../services/rbacService';
 import type { Design, DesignAccessGrant, PilotLocation, UserAccount } from '../types';
 import { WatermarkBlueprintCanvas } from './WatermarkBlueprintCanvas';
 
@@ -759,38 +759,41 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                       Berkas teknis penuh terkunci.
                       {myRejected && ' (Permintaan sebelumnya ditolak)'}
                     </p>
-                    {requestingDesignId === design.id ? (
-                      <div className="space-y-2">
-                        <input
-                          value={purposeInput}
-                          onChange={(e) => setPurposeInput(e.target.value)}
-                          placeholder="Tuliskan tujuan penggunaan desain..."
-                          className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
-                        />
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleRequestAccess(design)}
-                            className="flex-1 rounded-xl bg-emerald-900 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-950"
-                          >
-                            Kirim Permintaan
-                          </button>
-                          <button
-                            onClick={() => setRequestingDesignId(null)}
-                            className="rounded-xl border border-stone-300 px-3 py-2 text-xs text-stone-600"
-                          >
-                            Batal
-                          </button>
+                    {canRequestDesignAccess(user) ? (
+                      requestingDesignId === design.id ? (
+                        <div className="space-y-2">
+                          <input
+                            value={purposeInput}
+                            onChange={(e) => setPurposeInput(e.target.value)}
+                            placeholder="Tuliskan tujuan penggunaan desain..."
+                            className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              disabled={actionBusyId === design.id}
+                              onClick={() => handleRequestAccess(design)}
+                              className="flex-1 rounded-xl bg-emerald-900 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-950 disabled:opacity-60"
+                            >
+                              Kirim Permintaan
+                            </button>
+                            <button
+                              onClick={() => setRequestingDesignId(null)}
+                              className="rounded-xl border border-stone-300 px-3 py-2 text-xs text-stone-600"
+                            >
+                              Batal
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => setRequestingDesignId(design.id)}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-stone-50 px-3 py-2.5 text-xs font-bold text-stone-800 hover:bg-stone-100"
-                      >
-                        <KeyRound className="h-4 w-4" />
-                        Ajukan Izin Akses Berkas Penuh
-                      </button>
-                    )}
+                      ) : (
+                        <button
+                          onClick={() => setRequestingDesignId(design.id)}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-stone-50 px-3 py-2.5 text-xs font-bold text-stone-800 hover:bg-stone-100"
+                        >
+                          <KeyRound className="h-4 w-4" />
+                          Ajukan Izin Akses Berkas Penuh
+                        </button>
+                      )
+                    ) : null}
                   </div>
                 )}
               </div>

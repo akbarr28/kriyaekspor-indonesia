@@ -21,6 +21,8 @@ import {
   canManageWorkAllocationAndConsolidation,
   canSubmitQc,
   formatRupiah,
+  getAllowedOrderSubtabs,
+  type OrderSubtabId,
 } from '../services/rbacService';
 import {
   addOrderSpecRevision,
@@ -72,9 +74,13 @@ export const OrdersAndQcView: React.FC<Props> = ({
   initialSubtab,
   onNotify,
 }) => {
-  const [subtab, setSubtab] = useState<'list' | 'qc' | 'consolidation'>(
-    (initialSubtab as 'list' | 'qc' | 'consolidation') || 'list'
-  );
+  const allowedOrderSubtabs = getAllowedOrderSubtabs(user.role);
+  const resolvedInitialSubtab: OrderSubtabId =
+    initialSubtab && allowedOrderSubtabs.includes(initialSubtab as OrderSubtabId)
+      ? (initialSubtab as OrderSubtabId)
+      : allowedOrderSubtabs[0];
+
+  const [subtab, setSubtab] = useState<OrderSubtabId>(resolvedInitialSubtab);
   const [locFilter, setLocFilter] = useState<'ALL' | PilotLocation>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'ACTIVE' | 'QC' | 'SHIPPED'>('ALL');
   const [orderSearch, setOrderSearch] = useState('');
@@ -252,6 +258,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
 
   const handleCreateOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    const eligibleBatches = batches.filter((b) => b.verification_status !== 'DITOLAK');
     setSubmittingOrder(true);
     try {
       const res = await createOrderRecord(
@@ -259,9 +266,9 @@ export const OrdersAndQcView: React.FC<Props> = ({
           buyer_name: buyerName,
           buyer_country: buyerCountry,
           is_new_buyer_12m: isNewBuyer,
-          design_id: designId,
-          primary_workshop_id: workshopId,
-          batch_id: batchId,
+          design_id: designId || designs[0]?.id || '',
+          primary_workshop_id: workshopId || workshops[0]?.id || '',
+          batch_id: batchId || eligibleBatches[0]?.id || '',
           quantity,
           agreed_price_total: agreedPrice,
           drying_days_required: dryingDays,
@@ -333,8 +340,14 @@ export const OrdersAndQcView: React.FC<Props> = ({
 
   const handleAddAllocation = async (e: React.FormEvent) => {
     e.preventDefault();
+    const allocatable = orders.filter(
+      (o) => !['TERKIRIM', 'DITOLAK', 'LULUS_QC'].includes(o.status)
+    );
+    const targetOrderId = allocOrderId || allocatable[0]?.id || '';
+    const targetWsId = allocWorkshopId || workshops[0]?.id || '';
+    if (!targetOrderId || !targetWsId) return;
     try {
-      const created = await createWorkAllocationRecord(allocOrderId, allocWorkshopId, allocQty);
+      const created = await createWorkAllocationRecord(targetOrderId, targetWsId, allocQty);
       onNotify(`Sub-tugas ${created.allocated_qty} unit dialokasikan ke ${created.workshop_name}.`);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal mengalokasikan pekerjaan.');
@@ -390,35 +403,39 @@ export const OrdersAndQcView: React.FC<Props> = ({
 
   return (
     <div className="space-y-4">
-      {/* Sub-navigation */}
-      <div className="flex gap-1.5 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-2xs">
-        <button
-          onClick={() => setSubtab('list')}
-          className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-            subtab === 'list' ? 'bg-emerald-900 text-white' : 'text-stone-600 hover:bg-stone-100'
-          }`}
+      {/* Sub-navigation strictly scoped by API_CONTRACT.md Table 2.1 */}
+      {allowedOrderSubtabs.length > 1 && (
+        <div
+          className="grid gap-1.5 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-2xs"
+          style={{ gridTemplateColumns: `repeat(${allowedOrderSubtabs.length}, minmax(0, 1fr))` }}
         >
-          Pesanan Terversi ({orders.length})
-        </button>
-        <button
-          onClick={() => setSubtab('qc')}
-          className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-            subtab === 'qc' ? 'bg-emerald-900 text-white' : 'text-stone-600 hover:bg-stone-100'
-          }`}
-        >
-          Checklist QC
-        </button>
-        <button
-          onClick={() => setSubtab('consolidation')}
-          className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-            subtab === 'consolidation'
-              ? 'bg-emerald-900 text-white'
-              : 'text-stone-600 hover:bg-stone-100'
-          }`}
-        >
-          Bagi Kerja & Kirim
-        </button>
-      </div>
+          {(
+            [
+              { key: 'list' as const, label: `Pesanan (${scopedOrders.length})` },
+              { key: 'qc' as const, label: 'Checklist QC' },
+              {
+                key: 'allocations' as const,
+                label: user.role === 'PERAJIN' ? 'Sub-Tugas Saya' : 'Bagi Kerja',
+              },
+              { key: 'consolidation' as const, label: 'Konsolidasi' },
+            ] as const
+          )
+            .filter((t) => allowedOrderSubtabs.includes(t.key))
+            .map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setSubtab(t.key)}
+                className={`rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
+                  subtab === t.key
+                    ? 'bg-emerald-900 text-white'
+                    : 'text-stone-600 hover:bg-stone-100'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+        </div>
+      )}
 
       {/* TAB 1: PESANAN TERVERSI */}
       {subtab === 'list' && (
@@ -1161,10 +1178,9 @@ export const OrdersAndQcView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* TAB 3: PEMBAGIAN KERJA & KONSOLIDASI PENGIRIMAN */}
-      {subtab === 'consolidation' && (
+      {/* TAB 3: PEMBAGIAN KERJA (ADMIN & PERAJIN SUB-TUGAS) */}
+      {subtab === 'allocations' && allowedOrderSubtabs.includes('allocations') && (
         <div className="space-y-4">
-          {/* Pembagian Kerja Antar-Bengkel */}
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
             <h3 className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
               <Split className="h-4 w-4 text-emerald-700" />
@@ -1284,8 +1300,12 @@ export const OrdersAndQcView: React.FC<Props> = ({
               </form>
             )}
           </div>
+        </div>
+      )}
 
-          {/* Konsolidasi Pengiriman */}
+      {/* TAB 4: KONSOLIDASI PENGIRIMAN (ADMIN ONLY) */}
+      {subtab === 'consolidation' && allowedOrderSubtabs.includes('consolidation') && (
+        <div className="space-y-4">
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
             <h3 className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
               <Truck className="h-4 w-4 text-amber-700" />

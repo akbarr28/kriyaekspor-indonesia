@@ -15,20 +15,6 @@ import type {
   Workshop,
   WorkshopPrivateCost,
 } from '../types';
-import {
-  SEED_AUDIT_LOGS,
-  SEED_BATCHES,
-  SEED_CONSOLIDATIONS,
-  SEED_DESIGNS,
-  SEED_DESIGN_GRANTS,
-  SEED_ORDERS,
-  SEED_PRIVATE_COSTS,
-  SEED_QC_INSPECTIONS,
-  SEED_SUPPLIERS,
-  SEED_VERIFICATIONS,
-  SEED_WORKSHOPS,
-  SEED_WORK_ALLOCATIONS,
-} from './seedData';
 
 export class KriyaEksporDB extends Dexie {
   workshops!: Table<Workshop, string>;
@@ -84,50 +70,73 @@ export class KriyaEksporDB extends Dexie {
       audit_logs: 'id, actor_id, actor_role, action, target_entity, created_at',
       sync_queue: 'id, entity, status, created_at',
     });
+
+    // Version 3: Full index alignment with API_CONTRACT.md Section 5
+    // Prevents Dexie SchemaError on orderBy('created_at' | 'inspected_at' | 'updated_at')
+    this.version(3).stores({
+      workshops: 'id, location, is_active_30d, sync_status, updated_at',
+      designs: 'id, designer_id, access_level, location_origin, created_at',
+      design_access_grants: 'id, design_id, requester_id, status, created_at',
+      suppliers: 'id, scale, location, coaching_status',
+      material_batches:
+        'id, batch_code, supplier_id, workshop_id, location, verification_status, doc_sha256_hash, sync_status, created_at',
+      verification_records: 'id, batch_id, verifier_id, verified_at',
+      orders:
+        'id, order_code, exporter_id, primary_workshop_id, location, status, batch_id, consolidation_id, sync_status, updated_at',
+      work_allocations: 'id, order_id, workshop_id, status, updated_at',
+      qc_inspections:
+        'id, order_id, workshop_id, location, attempt_no, passed, sync_status, inspected_at',
+      shipment_consolidations: 'id, consolidation_code, origin_hub, status, created_at',
+      workshop_private_costs: 'id, workshop_id, order_id, sync_status, updated_at',
+      anonymized_margins: '++id, location',
+      audit_logs: 'id, actor_id, actor_role, action, target_entity, created_at',
+      sync_queue: 'id, entity, status, created_at',
+    });
   }
 }
 
 export const db = new KriyaEksporDB();
 
-export async function seedDatabaseIfNeeded(): Promise<void> {
-  const existingCount = await db.workshops.count();
-  if (existingCount > 0) return;
+export async function clearUserScopedCache(preservePending: boolean): Promise<void> {
+  const pendingCount = preservePending
+    ? await db.sync_queue.where('status').equals('PENDING').count()
+    : 0;
 
   await db.transaction(
     'rw',
     [
-      db.workshops,
+      db.workshop_private_costs,
+      db.audit_logs,
       db.designs,
       db.design_access_grants,
-      db.suppliers,
-      db.material_batches,
-      db.verification_records,
       db.orders,
-      db.work_allocations,
+      db.material_batches,
       db.qc_inspections,
+      db.work_allocations,
       db.shipment_consolidations,
-      db.workshop_private_costs,
+      db.verification_records,
+      db.suppliers,
+      db.workshops,
       db.anonymized_margins,
-      db.audit_logs,
     ],
     async () => {
-      await db.workshops.bulkPut(SEED_WORKSHOPS);
-      await db.designs.bulkPut(SEED_DESIGNS);
-      await db.design_access_grants.bulkPut(SEED_DESIGN_GRANTS);
-      await db.suppliers.bulkPut(SEED_SUPPLIERS);
-      await db.material_batches.bulkPut(SEED_BATCHES);
-      await db.verification_records.bulkPut(SEED_VERIFICATIONS);
-      await db.orders.bulkPut(SEED_ORDERS);
-      await db.work_allocations.bulkPut(SEED_WORK_ALLOCATIONS);
-      await db.qc_inspections.bulkPut(SEED_QC_INSPECTIONS);
-      await db.shipment_consolidations.bulkPut(SEED_CONSOLIDATIONS);
-      await db.workshop_private_costs.bulkPut(SEED_PRIVATE_COSTS);
-      await db.anonymized_margins.bulkAdd([
-        { location: 'Jepara', net_margin_pct: 16.8 },
-        { location: 'Yogyakarta', net_margin_pct: 18.9 },
-        { location: 'Bali', net_margin_pct: 16.6 },
-      ]);
-      await db.audit_logs.bulkPut(SEED_AUDIT_LOGS);
+      // Tier-3 HPP & Audit logs are ALWAYS cleared on logout
+      await db.workshop_private_costs.clear();
+      await db.audit_logs.clear();
+
+      if (pendingCount === 0) {
+        await db.designs.clear();
+        await db.design_access_grants.clear();
+        await db.orders.clear();
+        await db.material_batches.clear();
+        await db.qc_inspections.clear();
+        await db.work_allocations.clear();
+        await db.shipment_consolidations.clear();
+        await db.verification_records.clear();
+        await db.suppliers.clear();
+        await db.workshops.clear();
+        await db.anonymized_margins.clear();
+      }
     }
   );
 }

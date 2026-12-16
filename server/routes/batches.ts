@@ -45,12 +45,26 @@ function nextBatchCode(): string {
   return `BCH-${year}-${String(maxNum + 1).padStart(3, '0')}`;
 }
 
-batchesRouter.get('/', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
-  const rows = sqlite
-    .prepare('SELECT * FROM material_batches ORDER BY created_at DESC')
-    .all() as Record<string, unknown>[];
-  res.json({ items: rows.map(formatBatch) });
-});
+batchesRouter.get(
+  '/',
+  requireAuth,
+  requireRole('PERAJIN', 'PEMASOK', 'EKSPORTIR', 'VERIFIER', 'DINAS', 'ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const rows = (
+      user.role === 'PEMASOK' && user.supplier_id
+        ? sqlite
+            .prepare('SELECT * FROM material_batches WHERE supplier_id = ? ORDER BY created_at DESC')
+            .all(user.supplier_id)
+        : user.role === 'PERAJIN' && user.workshop_id
+        ? sqlite
+            .prepare('SELECT * FROM material_batches WHERE workshop_id = ? ORDER BY created_at DESC')
+            .all(user.workshop_id)
+        : sqlite.prepare('SELECT * FROM material_batches ORDER BY created_at DESC').all()
+    ) as Record<string, unknown>[];
+    res.json({ items: rows.map(formatBatch) });
+  }
+);
 
 // US-06: Create new material batch with SHA-256 anti-duplication & inclusive small-supplier status
 batchesRouter.post(

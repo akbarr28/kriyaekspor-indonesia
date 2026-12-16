@@ -68,7 +68,11 @@ function formatDesignForUser(row: Record<string, unknown>, user: AuthUser) {
 }
 
 // List designs (Tier-2 masked for unauthorized viewers)
-designsRouter.get('/', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+designsRouter.get(
+  '/',
+  requireAuth,
+  requireRole('DESAINER', 'PERAJIN', 'EKSPORTIR', 'ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
   const user = req.user!;
   const rows = sqlite
     .prepare('SELECT * FROM designs ORDER BY created_at DESC')
@@ -298,8 +302,12 @@ designsRouter.get('/:id/blueprint-file', requireAuth, (req: AuthenticatedRequest
   res.sendFile(absPath);
 });
 
-// Request access to a restricted design (US-03)
-designsRouter.post('/:id/access-requests', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+// Request access to a restricted design (US-03 — PERAJIN & EKSPORTIR only)
+designsRouter.post(
+  '/:id/access-requests',
+  requireAuth,
+  requireRole('PERAJIN', 'EKSPORTIR'),
+  (req: AuthenticatedRequest, res: Response) => {
   const user = req.user!;
   const designId = String(req.params.id);
   const purpose = String(req.body?.purpose || '').trim();

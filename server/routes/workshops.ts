@@ -24,7 +24,11 @@ function formatWorkshop(row: Record<string, unknown>) {
   };
 }
 
-workshopsRouter.get('/', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+workshopsRouter.get(
+  '/',
+  requireAuth,
+  requireRole('PERAJIN', 'PEMASOK', 'EKSPORTIR', 'DINAS', 'ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
   const loc = typeof req.query.location === 'string' ? req.query.location : '';
   const rows =
     loc && VALID_LOCATIONS.has(loc)

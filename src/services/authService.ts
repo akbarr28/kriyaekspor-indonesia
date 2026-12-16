@@ -1,4 +1,4 @@
-import { db } from '../db/database';
+import { clearUserScopedCache } from '../db/database';
 import type { UserAccount } from '../types';
 import { ApiError, apiRequest, getAuthToken, setAuthToken } from './apiClient';
 import { pullSnapshotFromServer } from './syncService';
@@ -60,7 +60,7 @@ export async function restoreSession(): Promise<{
     if (err instanceof ApiError && err.status === 401) {
       setAuthToken(null);
       setCachedUser(null);
-      await db.workshop_private_costs.clear();
+      await clearUserScopedCache(false);
       return { user: null, serverReachable: true };
     }
     // Network/offline error -> preserve cached session so field artisans can keep working offline
@@ -76,7 +76,7 @@ export async function logoutSession(): Promise<void> {
   } finally {
     setAuthToken(null);
     setCachedUser(null);
-    // Clear Tier-3 private cost data from IndexedDB on logout (shared device safety)
-    await db.workshop_private_costs.clear();
+    // Clear user-scoped local cache on logout (always wipes Tier-3 HPP & Audit logs)
+    await clearUserScopedCache(true);
   }
 }

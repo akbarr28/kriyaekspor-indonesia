@@ -50,154 +50,221 @@ export function mapSnapshotForUser(user: AuthUser) {
     .prepare('SELECT * FROM design_access_grants ORDER BY created_at DESC')
     .all() as Record<string, unknown>[];
 
-  // TIER 2 IP ISOLATION AT SERVER LEVEL:
-  // Strip blueprint_specs.secret_notes & blueprint_url for restricted designs when user has no approved grant
-  const designs = (
-    sqlite.prepare('SELECT * FROM designs ORDER BY created_at DESC').all() as Record<string, unknown>[]
-  ).map((d) => {
-    const isOwner = user.role === 'DESAINER' && d.designer_id === user.id;
-    const isOpen = d.access_level === 'OPEN';
-    const hasApprovedGrant = rawGrants.some(
-      (g) => g.design_id === d.id && g.requester_id === user.id && g.status === 'APPROVED'
-    );
-    const fullSpecs = JSON.parse(String(d.blueprint_specs_json || '{}'));
+  const designs = ['DESAINER', 'PERAJIN', 'EKSPORTIR', 'ADMIN'].includes(user.role)
+    ? (
+        sqlite.prepare('SELECT * FROM designs ORDER BY created_at DESC').all() as Record<
+          string,
+          unknown
+        >[]
+      ).map((d) => {
+        const isOwner = user.role === 'DESAINER' && d.designer_id === user.id;
+        const isOpen = d.access_level === 'OPEN';
+        const hasApprovedGrant = rawGrants.some(
+          (g) => g.design_id === d.id && g.requester_id === user.id && g.status === 'APPROVED'
+        );
+        const fullSpecs = JSON.parse(String(d.blueprint_specs_json || '{}'));
 
-    return {
-      id: d.id,
-      designer_id: d.designer_id,
-      designer_name: d.designer_name,
-      title: d.title,
-      category: d.category,
-      location_origin: d.location_origin,
-      public_summary: d.public_summary,
-      dimensions_public: d.dimensions_public,
-      access_level: d.access_level,
-      thumbnail_url: d.thumbnail_url ?? undefined,
-      blueprint_url: isOwner || isOpen || hasApprovedGrant ? (d.blueprint_url ?? undefined) : undefined,
-      blueprint_specs:
-        isOwner || isOpen || hasApprovedGrant
-          ? fullSpecs
-          : {
-              wood_grade: 'Terkunci (Perlu Izin Desainer)',
-              moisture_max_pct: fullSpecs.moisture_max_pct ?? 12,
-              joinery_detail: 'Terkunci',
-              finish_coat: 'Terkunci',
-              tolerance_mm: fullSpecs.tolerance_mm ?? 1,
-              cad_filename: 'Terkunci',
-              secret_notes: '',
-            },
-      version: Number(d.version || 1),
-      created_at: d.created_at,
-      updated_at: d.updated_at,
-    };
-  });
+        return {
+          id: d.id,
+          designer_id: d.designer_id,
+          designer_name: d.designer_name,
+          title: d.title,
+          category: d.category,
+          location_origin: d.location_origin,
+          public_summary: d.public_summary,
+          dimensions_public: d.dimensions_public,
+          access_level: d.access_level,
+          thumbnail_url: d.thumbnail_url ?? undefined,
+          blueprint_url:
+            isOwner || isOpen || hasApprovedGrant ? (d.blueprint_url ?? undefined) : undefined,
+          blueprint_specs:
+            isOwner || isOpen || hasApprovedGrant
+              ? fullSpecs
+              : {
+                  wood_grade: 'Terkunci (Perlu Izin Desainer)',
+                  moisture_max_pct: fullSpecs.moisture_max_pct ?? 12,
+                  joinery_detail: 'Terkunci',
+                  finish_coat: 'Terkunci',
+                  tolerance_mm: fullSpecs.tolerance_mm ?? 1,
+                  cad_filename: 'Terkunci',
+                  secret_notes: '',
+                },
+          version: Number(d.version || 1),
+          created_at: d.created_at,
+          updated_at: d.updated_at,
+        };
+      })
+    : [];
+
+  const ownedDesignIds = new Set(
+    designs.filter((d) => d.designer_id === user.id).map((d) => String(d.id))
+  );
 
   const design_access_grants =
-    user.role === 'DESAINER' || user.role === 'ADMIN'
+    user.role === 'DESAINER'
+      ? rawGrants.filter((g) => ownedDesignIds.has(String(g.design_id)))
+      : user.role === 'ADMIN'
       ? rawGrants
-      : rawGrants.filter((g) => g.requester_id === user.id);
+      : ['PERAJIN', 'EKSPORTIR'].includes(user.role)
+      ? rawGrants.filter((g) => g.requester_id === user.id)
+      : [];
 
-  const suppliers = (
-    sqlite.prepare('SELECT * FROM suppliers ORDER BY name ASC').all() as Record<string, unknown>[]
-  ).map((s) => ({
-    id: s.id,
-    name: s.name,
-    scale: s.scale,
-    location: s.location,
-    material_focus: s.material_focus,
-    coaching_status: s.coaching_status,
-    grace_period_until: s.grace_period_until ?? undefined,
-    next_clinic_date: s.next_clinic_date ?? undefined,
-    docs_completed: JSON.parse(String(s.docs_completed_json || '[]')),
-    docs_missing: JSON.parse(String(s.docs_missing_json || '[]')),
-    version: Number(s.version || 1),
-    updated_at: s.updated_at,
-  }));
+  const suppliers =
+    user.role === 'DESAINER'
+      ? []
+      : (
+          (user.role === 'PEMASOK' && user.supplier_id
+            ? sqlite.prepare('SELECT * FROM suppliers WHERE id = ?').all(user.supplier_id)
+            : sqlite.prepare('SELECT * FROM suppliers ORDER BY name ASC').all()) as Record<
+            string,
+            unknown
+          >[]
+        ).map((s) => ({
+          id: s.id,
+          name: s.name,
+          scale: s.scale,
+          location: s.location,
+          material_focus: s.material_focus,
+          coaching_status: s.coaching_status,
+          grace_period_until: s.grace_period_until ?? undefined,
+          next_clinic_date: s.next_clinic_date ?? undefined,
+          docs_completed: JSON.parse(String(s.docs_completed_json || '[]')),
+          docs_missing: JSON.parse(String(s.docs_missing_json || '[]')),
+          version: Number(s.version || 1),
+          updated_at: s.updated_at,
+        }));
 
-  const material_batches = (
-    sqlite.prepare('SELECT * FROM material_batches ORDER BY created_at DESC').all() as Record<string, unknown>[]
-  ).map((b) => ({
-    ...b,
-    doc_file_url: b.doc_file_url ?? undefined,
-    verifier_notes: b.verifier_notes ?? undefined,
-    verified_by: b.verified_by ?? undefined,
-    verified_at: b.verified_at ?? undefined,
-    is_partial_doc: Boolean(b.is_partial_doc),
-    sync_status: 'SYNCED',
-  }));
+  const material_batches =
+    user.role === 'DESAINER'
+      ? []
+      : (
+          (user.role === 'PEMASOK' && user.supplier_id
+            ? sqlite
+                .prepare('SELECT * FROM material_batches WHERE supplier_id = ? ORDER BY created_at DESC')
+                .all(user.supplier_id)
+            : user.role === 'PERAJIN' && user.workshop_id
+            ? sqlite
+                .prepare('SELECT * FROM material_batches WHERE workshop_id = ? ORDER BY created_at DESC')
+                .all(user.workshop_id)
+            : sqlite
+                .prepare('SELECT * FROM material_batches ORDER BY created_at DESC')
+                .all()) as Record<string, unknown>[]
+        ).map((b) => ({
+          ...b,
+          doc_file_url: b.doc_file_url ?? undefined,
+          verifier_notes: b.verifier_notes ?? undefined,
+          verified_by: b.verified_by ?? undefined,
+          verified_at: b.verified_at ?? undefined,
+          is_partial_doc: Boolean(b.is_partial_doc),
+          sync_status: 'SYNCED',
+        }));
 
-  const verification_records = sqlite
-    .prepare('SELECT * FROM verification_records ORDER BY verified_at DESC')
-    .all();
+  const verification_records =
+    user.role === 'DESAINER'
+      ? []
+      : sqlite.prepare('SELECT * FROM verification_records ORDER BY verified_at DESC').all();
 
-  const orders = (
-    sqlite.prepare('SELECT * FROM orders ORDER BY order_code DESC').all() as Record<string, unknown>[]
-  ).map((o) => ({
-    id: o.id,
-    order_code: o.order_code,
-    exporter_id: o.exporter_id,
-    exporter_name: o.exporter_name,
-    buyer_name: o.buyer_name,
-    buyer_country: o.buyer_country,
-    is_new_buyer_12m: Boolean(o.is_new_buyer_12m),
-    design_id: o.design_id,
-    design_title: o.design_title,
-    primary_workshop_id: o.primary_workshop_id,
-    primary_workshop_name: o.primary_workshop_name,
-    location: o.location,
-    batch_id: o.batch_id,
-    batch_code: o.batch_code,
-    consolidation_id: o.consolidation_id ?? undefined,
-    quantity: Number(o.quantity),
-    spec_version: Number(o.spec_version),
-    spec_revisions: JSON.parse(String(o.spec_revisions_json || '[]')),
-    agreed_price_total: Number(o.agreed_price_total),
-    negotiation_notes: o.negotiation_notes ?? undefined,
-    status: o.status,
-    drying_days_required: Number(o.drying_days_required),
-    lead_time_days: Number(o.lead_time_days),
-    ordered_at: o.ordered_at,
-    target_ship_date: o.target_ship_date,
-    shipped_at: o.shipped_at ?? undefined,
-    version: Number(o.version || 1),
-    sync_status: 'SYNCED',
-    updated_at: o.updated_at,
-  }));
+  const orders = ['DESAINER', 'PEMASOK'].includes(user.role)
+    ? []
+    : (
+        (user.role === 'PERAJIN' && user.workshop_id
+          ? sqlite
+              .prepare(
+                `SELECT DISTINCT o.* FROM orders o
+                 LEFT JOIN work_allocations a ON a.order_id = o.id
+                 WHERE o.primary_workshop_id = ? OR a.workshop_id = ?
+                 ORDER BY o.order_code DESC`
+              )
+              .all(user.workshop_id, user.workshop_id)
+          : user.role === 'EKSPORTIR'
+          ? sqlite
+              .prepare('SELECT * FROM orders WHERE exporter_id = ? ORDER BY order_code DESC')
+              .all(user.id)
+          : sqlite.prepare('SELECT * FROM orders ORDER BY order_code DESC').all()) as Record<
+          string,
+          unknown
+        >[]
+      ).map((o) => ({
+        id: o.id,
+        order_code: o.order_code,
+        exporter_id: o.exporter_id,
+        exporter_name: o.exporter_name,
+        buyer_name: o.buyer_name,
+        buyer_country: o.buyer_country,
+        is_new_buyer_12m: Boolean(o.is_new_buyer_12m),
+        design_id: o.design_id,
+        design_title: o.design_title,
+        primary_workshop_id: o.primary_workshop_id,
+        primary_workshop_name: o.primary_workshop_name,
+        location: o.location,
+        batch_id: o.batch_id,
+        batch_code: o.batch_code,
+        consolidation_id: o.consolidation_id ?? undefined,
+        quantity: Number(o.quantity),
+        spec_version: Number(o.spec_version),
+        spec_revisions: JSON.parse(String(o.spec_revisions_json || '[]')),
+        agreed_price_total: Number(o.agreed_price_total),
+        negotiation_notes: o.negotiation_notes ?? undefined,
+        status: o.status,
+        drying_days_required: Number(o.drying_days_required),
+        lead_time_days: Number(o.lead_time_days),
+        ordered_at: o.ordered_at,
+        target_ship_date: o.target_ship_date,
+        shipped_at: o.shipped_at ?? undefined,
+        version: Number(o.version || 1),
+        sync_status: 'SYNCED',
+        updated_at: o.updated_at,
+      }));
 
-  const work_allocations = sqlite
-    .prepare('SELECT * FROM work_allocations ORDER BY updated_at DESC')
-    .all();
+  const work_allocations =
+    user.role === 'PERAJIN' && user.workshop_id
+      ? sqlite
+          .prepare('SELECT * FROM work_allocations WHERE workshop_id = ? ORDER BY updated_at DESC')
+          .all(user.workshop_id)
+      : ['EKSPORTIR', 'ADMIN'].includes(user.role)
+      ? sqlite.prepare('SELECT * FROM work_allocations ORDER BY updated_at DESC').all()
+      : [];
 
-  const qc_inspections = (
-    sqlite.prepare('SELECT * FROM qc_inspections ORDER BY inspected_at DESC').all() as Record<string, unknown>[]
-  ).map((q) => ({
-    ...q,
-    check_dimension: Boolean(q.check_dimension),
-    check_moisture_ok: Boolean(q.check_moisture_ok),
-    check_finishing: Boolean(q.check_finishing),
-    check_spec_match: Boolean(q.check_spec_match),
-    passed: Boolean(q.passed),
-    photo_url: q.photo_url ?? undefined,
-    sync_status: 'SYNCED',
-  }));
+  const qc_inspections = ['DESAINER', 'PEMASOK'].includes(user.role)
+    ? []
+    : (
+        (user.role === 'PERAJIN' && user.workshop_id
+          ? sqlite
+              .prepare('SELECT * FROM qc_inspections WHERE workshop_id = ? ORDER BY inspected_at DESC')
+              .all(user.workshop_id)
+          : sqlite
+              .prepare('SELECT * FROM qc_inspections ORDER BY inspected_at DESC')
+              .all()) as Record<string, unknown>[]
+      ).map((q) => ({
+        ...q,
+        check_dimension: Boolean(q.check_dimension),
+        check_moisture_ok: Boolean(q.check_moisture_ok),
+        check_finishing: Boolean(q.check_finishing),
+        check_spec_match: Boolean(q.check_spec_match),
+        passed: Boolean(q.passed),
+        photo_url: q.photo_url ?? undefined,
+        sync_status: 'SYNCED',
+      }));
 
-  const shipment_consolidations = (
-    sqlite
-      .prepare('SELECT * FROM shipment_consolidations ORDER BY created_at DESC')
-      .all() as Record<string, unknown>[]
-  ).map((c) => ({
-    id: c.id,
-    consolidation_code: c.consolidation_code,
-    origin_hub: c.origin_hub,
-    container_type: c.container_type,
-    order_ids: JSON.parse(String(c.order_ids_json || '[]')),
-    total_units: Number(c.total_units),
-    departure_date: c.departure_date,
-    status: c.status,
-    created_by: c.created_by,
-    created_at: c.created_at,
-    updated_at: c.updated_at,
-  }));
+  const shipment_consolidations = ['EKSPORTIR', 'ADMIN'].includes(user.role)
+    ? (
+        sqlite
+          .prepare('SELECT * FROM shipment_consolidations ORDER BY created_at DESC')
+          .all() as Record<string, unknown>[]
+      ).map((c) => ({
+        id: c.id,
+        consolidation_code: c.consolidation_code,
+        origin_hub: c.origin_hub,
+        container_type: c.container_type,
+        order_ids: JSON.parse(String(c.order_ids_json || '[]')),
+        total_units: Number(c.total_units),
+        departure_date: c.departure_date,
+        status: c.status,
+        created_by: c.created_by,
+        created_at: c.created_at,
+        updated_at: c.updated_at,
+      }))
+    : [];
 
   // TIER 3 DATA ISOLATION AT SERVER LEVEL:
   // Only the owning PERAJIN receives their workshop_private_costs rows.
@@ -223,16 +290,23 @@ export function mapSnapshotForUser(user: AuthUser) {
     )
     .all() as { location: string; net_margin_pct: number }[];
 
+  // Audit logs strictly restricted per API_CONTRACT.md Table 2.1:
+  // ADMIN, DINAS, VERIFIER -> full audit logs
+  // DESAINER -> ONLY IP access logs on designs owned by this designer
+  // PERAJIN, PEMASOK, EKSPORTIR -> [] (no audit log access)
   const audit_logs =
     user.role === 'ADMIN' || user.role === 'DINAS' || user.role === 'VERIFIER'
       ? sqlite.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200').all()
-      : sqlite
+      : user.role === 'DESAINER'
+      ? sqlite
           .prepare(
-            `SELECT * FROM audit_logs
-             WHERE actor_id = ? OR target_entity IN ('designs', 'material_batches', 'orders')
-             ORDER BY created_at DESC LIMIT 100`
+            `SELECT a.* FROM audit_logs a
+             JOIN designs d ON d.id = a.target_id
+             WHERE a.target_entity = 'designs' AND d.designer_id = ?
+             ORDER BY a.created_at DESC LIMIT 100`
           )
-          .all(user.id);
+          .all(user.id)
+      : [];
 
   return {
     server_time: new Date().toISOString(),
@@ -284,17 +358,27 @@ app.use('/api/private-costs', privateCostsRouter);
 app.use('/api/governance', governanceRouter);
 app.use('/api/v1', openAdapterRouter);
 
-// Immutable Audit Log Endpoint
-app.get('/api/audit-logs', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  const user = req.user!;
-  const rows =
-    user.role === 'ADMIN' || user.role === 'DINAS' || user.role === 'VERIFIER'
-      ? sqlite.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200').all()
-      : sqlite
-          .prepare('SELECT * FROM audit_logs WHERE actor_id = ? ORDER BY created_at DESC LIMIT 100')
-          .all(user.id);
-  res.json({ items: rows });
-});
+// Immutable Audit Log Endpoint (strictly ADMIN, DINAS, VERIFIER, or DESAINER for own design IP logs)
+app.get(
+  '/api/audit-logs',
+  requireAuth,
+  requireRole('ADMIN', 'DINAS', 'VERIFIER', 'DESAINER'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const rows =
+      user.role === 'DESAINER'
+        ? sqlite
+            .prepare(
+              `SELECT a.* FROM audit_logs a
+               JOIN designs d ON d.id = a.target_id
+               WHERE a.target_entity = 'designs' AND d.designer_id = ?
+               ORDER BY a.created_at DESC LIMIT 100`
+            )
+            .all(user.id)
+        : sqlite.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200').all();
+    res.json({ items: rows });
+  }
+);
 
 // Authenticated File Upload Endpoint
 app.post(

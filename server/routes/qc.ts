@@ -28,12 +28,22 @@ function formatQc(row: Record<string, unknown>) {
   };
 }
 
-qcRouter.get('/', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
-  const rows = sqlite
-    .prepare('SELECT * FROM qc_inspections ORDER BY inspected_at DESC')
-    .all() as Record<string, unknown>[];
-  res.json({ items: rows.map(formatQc) });
-});
+qcRouter.get(
+  '/',
+  requireAuth,
+  requireRole('PERAJIN', 'EKSPORTIR', 'ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const rows = (
+      user.role === 'PERAJIN' && user.workshop_id
+        ? sqlite
+            .prepare('SELECT * FROM qc_inspections WHERE workshop_id = ? ORDER BY inspected_at DESC')
+            .all(user.workshop_id)
+        : sqlite.prepare('SELECT * FROM qc_inspections ORDER BY inspected_at DESC').all()
+    ) as Record<string, unknown>[];
+    res.json({ items: rows.map(formatQc) });
+  }
+);
 
 // US-09: Submit Digital QC inspection with real moisture check, photo evidence, and REWORK loop
 qcRouter.post(

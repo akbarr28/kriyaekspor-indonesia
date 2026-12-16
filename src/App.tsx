@@ -15,10 +15,11 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { db, seedDatabaseIfNeeded } from './db/database';
+import { db } from './db/database';
 import { logoutSession, restoreSession } from './services/authService';
 import {
   getAllowedMainTabs,
+  isOfflineFieldRole,
   type MainTabId,
   ROLE_COLORS,
   ROLE_LABELS,
@@ -70,11 +71,10 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 4000);
   }, []);
 
-  // Bootstrap local DB + restore authenticated session
+  // Bootstrap authenticated session (hydrates IndexedDB from SQLite when online)
   useEffect(() => {
     let mounted = true;
     (async () => {
-      await seedDatabaseIfNeeded();
       const { user, serverReachable: reachable } = await restoreSession();
       if (!mounted) return;
       setActiveUser(user);
@@ -121,9 +121,17 @@ export default function App() {
       if (item.id === 'more') {
         if (activeUser.role === 'PERAJIN') return { ...item, label: 'Bengkel & HPP' };
         if (activeUser.role === 'EKSPORTIR') return { ...item, label: 'Bengkel' };
-        if (activeUser.role === 'DESAINER' || activeUser.role === 'PEMASOK')
-          return { ...item, label: 'Audit & Sync' };
+        if (activeUser.role === 'DESAINER') return { ...item, label: 'Log Akses IP' };
+        if (activeUser.role === 'PEMASOK') return { ...item, label: 'Sync Offline' };
+        if (activeUser.role === 'VERIFIER' || activeUser.role === 'DINAS')
+          return { ...item, label: 'MOV & Audit' };
         return { ...item, label: 'Tata Kelola' };
+      }
+      if (item.id === 'batches' && activeUser.role === 'DINAS') {
+        return { ...item, label: 'Klinik & Bahan' };
+      }
+      if (item.id === 'batches' && activeUser.role === 'VERIFIER') {
+        return { ...item, label: 'Verifikasi' };
       }
       return item;
     });
@@ -284,7 +292,7 @@ export default function App() {
                 <span className="hidden sm:inline">
                   {isSyncing ? 'Menyinkronkan...' : isOffline ? 'Offline' : 'Terhubung'}
                 </span>
-                {pendingSyncCount > 0 && (
+                {isOfflineFieldRole(activeUser.role) && pendingSyncCount > 0 && (
                   <span className="rounded-full bg-amber-600 px-1.5 py-0.2 text-[10px] font-bold text-white">
                     {pendingSyncCount}
                   </span>
@@ -354,7 +362,7 @@ export default function App() {
             </div>
           )}
 
-          {!isOffline && pendingSyncCount > 0 && (
+          {!isOffline && isOfflineFieldRole(activeUser.role) && pendingSyncCount > 0 && (
             <div className="flex items-center justify-center gap-2 bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white">
               <span>{pendingSyncCount} perubahan lokal belum terkirim ke server</span>
               <button
