@@ -580,12 +580,52 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
             })}
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-xl border border-stone-200 bg-white p-3 text-xs text-stone-700">
-            <Download className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-            <div>
-              Ekspor data menggunakan format standar terbuka <strong>JSON</strong> dan{' '}
-              <strong>CSV</strong>. Rincian HPP privat bengkel otomatis dikecualikan dari berkas
-              ekspor.
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white p-3 text-xs text-stone-700">
+            <div className="flex items-start gap-2.5">
+              <Download className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+              <div>
+                Ekspor data menggunakan format standar terbuka <strong>JSON</strong>,{' '}
+                <strong>CSV</strong>, dan skema <strong>OpenAPI 3.0</strong> untuk integrasi
+                Lembaga Verifikasi. Rincian HPP privat bengkel otomatis dikecualikan.
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                onClick={async () => {
+                  try {
+                    const spec = await apiRequest<unknown>('/api/v1/openapi.json');
+                    triggerFileDownload(
+                      'kriyaekspor-openapi-v1.json',
+                      JSON.stringify(spec, null, 2),
+                      'application/json'
+                    );
+                    onNotify('Spesifikasi OpenAPI 3.0 diunduh.');
+                  } catch {
+                    onNotify('Gagal mengunduh OpenAPI (pastikan terhubung ke server).');
+                  }
+                }}
+                className="rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-[11px] font-semibold text-stone-800 hover:bg-stone-100"
+              >
+                Unduh OpenAPI 3.0
+              </button>
+              <button
+                onClick={async () => {
+                  try {
+                    const feed = await apiRequest<unknown>('/api/v1/adapter/batches');
+                    triggerFileDownload(
+                      `KriyaEkspor_LVLK_Adapter_${new Date().toISOString().slice(0, 10)}.json`,
+                      JSON.stringify(feed, null, 2),
+                      'application/json'
+                    );
+                    onNotify('Feed Adapter Verifikasi (JSON standar) berhasil diunduh.');
+                  } catch {
+                    onNotify('Gagal mengunduh feed adapter (pastikan terhubung ke server).');
+                  }
+                }}
+                className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100"
+              >
+                Ekspor Adapter Verifikasi
+              </button>
             </div>
           </div>
         </div>

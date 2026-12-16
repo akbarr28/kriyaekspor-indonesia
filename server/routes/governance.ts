@@ -267,3 +267,146 @@ governanceRouter.get(
     });
   }
 );
+
+// US-17: External OpenAPI 3.0.3 Adapter Router
+export const openAdapterRouter = Router();
+
+openAdapterRouter.get('/openapi.json', (_req, res: Response) => {
+  res.json({
+    openapi: '3.0.3',
+    info: {
+      title: 'KriyaEkspor Indonesia Open Integration API',
+      version: '1.0.0',
+      description:
+        'Standar antarmuka REST terbuka untuk integrasi Lembaga Verifikasi Legalitas Kayu (LVLK), Dinas Perindustrian, dan ekspor data operasional tanpa vendor lock-in.',
+    },
+    servers: [{ url: '/api', description: 'KriyaEkspor API Server' }],
+    components: {
+      securitySchemes: {
+        bearerAuth: { type: 'http', scheme: 'bearer' },
+      },
+      schemas: {
+        BatchLegalityRecord: {
+          type: 'object',
+          properties: {
+            batch_code: { type: 'string', example: 'BCH-2026-001' },
+            supplier_name: { type: 'string' },
+            supplier_scale: { type: 'string', enum: ['KECIL', 'BESAR'] },
+            workshop_name: { type: 'string' },
+            location: { type: 'string', enum: ['Jepara', 'Yogyakarta', 'Bali'] },
+            material_type: { type: 'string' },
+            volume_m3: { type: 'number' },
+            doc_filename: { type: 'string' },
+            doc_sha256_hash: { type: 'string' },
+            verification_status: {
+              type: 'string',
+              enum: ['MENUNGGU_VERIFIKASI', 'TERVERIFIKASI_BERTAHAP', 'SAH', 'REVISI', 'DITOLAK'],
+            },
+            verified_by: { type: 'string', nullable: true },
+            verified_at: { type: 'string', format: 'date-time', nullable: true },
+          },
+        },
+      },
+    },
+    security: [{ bearerAuth: [] }],
+    paths: {
+      '/v1/adapter/batches': {
+        get: {
+          summary: 'Ambil feed standar batch asal bahan untuk sistem eksternal Lembaga Verifikasi',
+          parameters: [
+            {
+              name: 'status',
+              in: 'query',
+              schema: {
+                type: 'string',
+                enum: ['MENUNGGU_VERIFIKASI', 'TERVERIFIKASI_BERTAHAP', 'SAH', 'REVISI', 'DITOLAK'],
+              },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Daftar batch terstandardisasi beserta sidik jari SHA-256 dan riwayat verifikasi',
+            },
+          },
+        },
+      },
+      '/batches/{id}/verify': {
+        post: {
+          summary: 'Tetapkan keputusan legalitas resmi (khusus peran VERIFIER)',
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            '200': { description: 'Keputusan resmi tersimpan secara permanen' },
+            '403': { description: 'Akses ditolak bagi peran selain VERIFIER' },
+            '409': { description: 'Keputusan final sudah terkunci' },
+          },
+        },
+      },
+      '/governance/mov': {
+        get: {
+          summary: 'Ambil 6 indikator evaluasi MOV real-time dengan median margin anonim',
+          responses: { '200': { description: 'Ringkasan 6 indikator MOV' } },
+        },
+      },
+      '/governance/export': {
+        get: {
+          summary: 'Ekspor data operasional standar terbuka (JSON/CSV) tanpa data HPP Tier-3',
+          responses: { '200': { description: 'Berkas ekspor standar terbuka' } },
+        },
+      },
+    },
+  });
+});
+
+openAdapterRouter.get(
+  '/adapter/batches',
+  requireAuth,
+  requireRole('VERIFIER', 'DINAS', 'ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const statusFilter = typeof req.query.status === 'string' ? req.query.status.toUpperCase() : '';
+    const allowedStatuses = new Set([
+      'MENUNGGU_VERIFIKASI',
+      'TERVERIFIKASI_BERTAHAP',
+      'SAH',
+      'REVISI',
+      'DITOLAK',
+    ]);
+
+    const batches = (
+      allowedStatuses.has(statusFilter)
+        ? sqlite
+            .prepare('SELECT * FROM material_batches WHERE verification_status = ? ORDER BY created_at DESC')
+            .all(statusFilter)
+        : sqlite.prepare('SELECT * FROM material_batches ORDER BY created_at DESC').all()
+    ) as Record<string, unknown>[];
+
+    const records = sqlite
+      .prepare('SELECT * FROM verification_records ORDER BY verified_at DESC')
+      .all() as Record<string, unknown>[];
+
+    const items = batches.map((b) => ({
+      batch_id: b.id,
+      batch_code: b.batch_code,
+      supplier_name: b.supplier_name,
+      supplier_scale: b.supplier_scale,
+      workshop_name: b.workshop_name,
+      location: b.location,
+      material_type: b.material_type,
+      volume_m3: Number(b.volume_m3),
+      doc_filename: b.doc_filename,
+      doc_file_url: b.doc_file_url ?? null,
+      doc_sha256_hash: b.doc_sha256_hash,
+      is_partial_doc: Boolean(b.is_partial_doc),
+      verification_status: b.verification_status,
+      verified_by: b.verified_by ?? null,
+      verified_at: b.verified_at ?? null,
+      verification_history: records.filter((r) => r.batch_id === b.id),
+    }));
+
+    res.json({
+      schema: 'kriyaekspor-lvlk-adapter/1.0',
+      generated_at: new Date().toISOString(),
+      count: items.length,
+      items,
+    });
+  }
+);
