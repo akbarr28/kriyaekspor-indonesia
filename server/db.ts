@@ -3,7 +3,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
-const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
+const DATA_DIR = process.env.KRIYA_DATA_DIR
+  ? path.resolve(process.env.KRIYA_DATA_DIR, 'data')
+  : path.resolve(process.cwd(), 'server', 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 export const DB_PATH = path.join(DATA_DIR, 'kriyaekspor.sqlite');

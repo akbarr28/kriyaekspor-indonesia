@@ -1,0 +1,10 @@
+node_modules
+dist
+dev-dist
+.git
+.vscode
+server/data/*.sqlite
+server/data/*.sqlite-*
+server/uploads
+*.md
+!API_CONTRACT.md

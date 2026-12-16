@@ -3,7 +3,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import multer from 'multer';
 
-export const UPLOADS_ROOT = path.resolve(process.cwd(), 'server', 'uploads');
+export const UPLOADS_ROOT = process.env.KRIYA_DATA_DIR
+  ? path.resolve(process.env.KRIYA_DATA_DIR, 'uploads')
+  : path.resolve(process.cwd(), 'server', 'uploads');
 fs.mkdirSync(UPLOADS_ROOT, { recursive: true });
 
 const ALLOWED_CATEGORIES = new Set(['docs', 'qc', 'thumbnails', 'blueprints']);

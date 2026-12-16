@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
@@ -809,6 +810,32 @@ app.post('/api/sync/push', requireAuth, (req: AuthenticatedRequest, res: Respons
   });
 });
 
+// Serve built Vite PWA bundle in production (unified single-service deploy)
+const DIST_DIR = path.resolve(process.cwd(), 'dist');
+if (fs.existsSync(DIST_DIR)) {
+  app.use(
+    express.static(DIST_DIR, {
+      setHeaders: (res, filePath) => {
+        if (
+          filePath.endsWith('sw.js') ||
+          filePath.endsWith('index.html') ||
+          filePath.endsWith('manifest.webmanifest')
+        ) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    })
+  );
+
+  app.use((req: Request, res: Response, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(DIST_DIR, 'index.html'));
+  });
+}
+
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[KriyaEkspor API] Listening on http://0.0.0.0:${PORT} (SQLite ready)`);
+  console.log(`[KriyaEkspor] Listening on http://0.0.0.0:${PORT} (SQLite & PWA ready)`);
 });
