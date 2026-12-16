@@ -18,13 +18,13 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export const ROLE_COLORS: Record<UserRole, string> = {
-  PERAJIN: 'bg-emerald-100 text-emerald-900 border-emerald-300',
-  DESAINER: 'bg-purple-100 text-purple-900 border-purple-300',
-  PEMASOK: 'bg-amber-100 text-amber-900 border-amber-300',
-  EKSPORTIR: 'bg-sky-100 text-sky-900 border-sky-300',
-  VERIFIER: 'bg-teal-100 text-teal-900 border-teal-300',
-  DINAS: 'bg-indigo-100 text-indigo-900 border-indigo-300',
-  ADMIN: 'bg-stone-200 text-stone-900 border-stone-400',
+  PERAJIN: 'bg-[#fff2ef] text-[#1a1a1a] border-[#ff5b46]',
+  DESAINER: 'bg-[#1a1a1a] text-white border-[#1a1a1a]',
+  PEMASOK: 'bg-[#fef7e6] text-[#1a1a1a] border-[#d97706]',
+  EKSPORTIR: 'bg-[#eff6ff] text-[#1a1a1a] border-[#1a1a1a]',
+  VERIFIER: 'bg-[#ecfdf5] text-[#065f46] border-[#059669]',
+  DINAS: 'bg-[#f6f5f2] text-[#1a1a1a] border-[#1a1a1a]',
+  ADMIN: 'bg-[#ff5b46] text-white border-[#1a1a1a]',
 };
 
 /**

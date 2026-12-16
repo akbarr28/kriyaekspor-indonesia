@@ -1,17 +1,312 @@
 @import "tailwindcss";
 
+:root {
+  --ke-canvas: #ffffff;
+  --ke-paper: #f6f5f2;
+  --ke-ink: #1a1a1a;
+  --ke-ink-soft: #272727;
+  --ke-muted: #6b6b6b;
+  --ke-coral: #ff5b46;
+  --ke-coral-dark: #e64632;
+  --ke-coral-wash: #fff2ef;
+}
+
 @layer base {
   html {
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Helvetica Neue', Arial, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+    color: var(--ke-ink);
+    background-color: var(--ke-canvas);
   }
 
   body {
-    background-color: #faf8f5;
-    color: #1c1917;
+    background-color: var(--ke-canvas);
+    color: var(--ke-ink);
+    overflow-x: hidden;
   }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  ::selection {
+    background: #ff5b46;
+    color: #ffffff;
+  }
+
+  ::-moz-selection {
+    background: #ff5b46;
+    color: #ffffff;
+  }
+}
+
+/* Architectural vertical guide lines inspired by Swiss editorial reference */
+.editorial-grid-lines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.editorial-grid-lines span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(26, 26, 26, 0.045);
+}
+
+.editorial-grid-lines .gl-1 { left: 10%; }
+.editorial-grid-lines .gl-2 { left: 30%; }
+.editorial-grid-lines .gl-3 { left: 50%; }
+.editorial-grid-lines .gl-4 { left: 70%; }
+.editorial-grid-lines .gl-5 { left: 90%; }
+
+/* Top coral accent / reading progress rail */
+.coral-progress-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: #ff5b46;
+  z-index: 60;
+  transition: width 120ms ease-out;
+}
+
+/* Modern sketchy editorial surfaces */
+.sketch-card {
+  background: #ffffff;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 14px;
+  box-shadow: 3px 3px 0 #1a1a1a;
+}
+
+.sketch-card-flat {
+  background: #ffffff;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 14px;
+}
+
+.sketch-card-subtle {
+  background: #ffffff;
+  border: 1.5px solid rgba(26, 26, 26, 0.22);
+  border-radius: 14px;
+}
+
+.sketch-card-paper {
+  background: #f6f5f2;
+  border: 1.5px dashed rgba(26, 26, 26, 0.35);
+  border-radius: 14px;
+}
+
+.sketch-card-dark {
+  background: #1a1a1a;
+  color: #ffffff;
+  border: 1.5px solid #1a1a1a;
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 #ff5b46;
+}
+
+.sketch-interactive {
+  transition: transform 180ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    box-shadow 180ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.sketch-interactive:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 4.5px 4.5px 0 #1a1a1a;
+}
+
+.sketch-interactive:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1.5px 1.5px 0 #1a1a1a;
+}
+
+/* Pill buttons matching CSS reference (.btn.red, .btn.black_trans) */
+.btn-coral {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  background-color: #ff5b46;
+  border: 1.5px solid #ff5b46;
+  color: #ffffff;
+  font-weight: 700;
+  transition: all 240ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  cursor: pointer;
+}
+
+.btn-coral:hover:not(:disabled) {
+  background-color: #ffffff;
+  border-color: #1a1a1a;
+  color: #1a1a1a;
+  box-shadow: 2.5px 2.5px 0 #1a1a1a;
+}
+
+.btn-coral:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-coral-on-dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  background-color: #ff5b46;
+  border: 1.5px solid #ff5b46;
+  color: #ffffff;
+  font-weight: 700;
+  transition: all 240ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  cursor: pointer;
+}
+
+.btn-coral-on-dark:hover:not(:disabled) {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  color: #1a1a1a;
+}
+
+.btn-ink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  background-color: #1a1a1a;
+  border: 1.5px solid #1a1a1a;
+  color: #ffffff;
+  font-weight: 700;
+  transition: all 240ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  cursor: pointer;
+}
+
+.btn-ink:hover:not(:disabled) {
+  background-color: #ff5b46;
+  border-color: #ff5b46;
+  color: #ffffff;
+}
+
+.btn-ink:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  border: 1.5px solid #1a1a1a;
+  color: #1a1a1a;
+  font-weight: 700;
+  transition: all 240ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  cursor: pointer;
+}
+
+.btn-outline:hover:not(:disabled) {
+  background-color: #ff5b46;
+  border-color: #ff5b46;
+  color: #ffffff;
+}
+
+.btn-outline:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Crisp sketchy form inputs */
+.sketch-input {
+  width: 100%;
+  border-radius: 12px;
+  border: 1.5px solid #1a1a1a;
+  background-color: #ffffff;
+  color: #1a1a1a;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.sketch-input:focus {
+  outline: none;
+  border-color: #ff5b46;
+  box-shadow: 2.5px 2.5px 0 #ff5b46;
+}
+
+.sketch-input::placeholder {
+  color: #8f8f8f;
+}
+
+/* Hand-drawn sketchy coral underline */
+.sketch-underline {
+  position: relative;
+  display: inline-block;
+}
+
+.sketch-underline::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: -4px;
+  height: 7px;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M2 7 Q 30 1.5, 60 6 T 118 4.5' fill='none' stroke='%23ff5b46' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* Sketchy coral highlight tag */
+.editorial-kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #ff5b46;
+}
+
+/* Subtle dot-grid sketchbook texture for hero/empty states */
+.sketch-dot-bg {
+  background-image: radial-gradient(rgba(26, 26, 26, 0.13) 1px, transparent 1px);
+  background-size: 16px 16px;
 }
 
 .safe-bottom {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(26, 26, 26, 0.18);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #ff5b46;
 }

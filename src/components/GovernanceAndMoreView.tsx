@@ -41,13 +41,13 @@ interface Props {
   onNotify: (msg: string) => void;
 }
 
-type SubtabKey = 'workshops' | 'margin' | 'mov' | 'audit';
-
 function computeMedian(values: number[]): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 !== 0 ? sorted[mid] : Number(((sorted[mid - 1] + sorted[mid]) / 2).toFixed(1));
+  return sorted.length % 2 !== 0
+    ? sorted[mid]
+    : Number(((sorted[mid - 1] + sorted[mid]) / 2).toFixed(1));
 }
 
 export const GovernanceAndMoreView: React.FC<Props> = ({
@@ -88,7 +88,8 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
   const movMetrics = useMemo(() => {
     const fWorkshops =
       movLocation === 'ALL' ? workshops : workshops.filter((w) => w.location === movLocation);
-    const fOrders = movLocation === 'ALL' ? orders : orders.filter((o) => o.location === movLocation);
+    const fOrders =
+      movLocation === 'ALL' ? orders : orders.filter((o) => o.location === movLocation);
     const fQc =
       movLocation === 'ALL'
         ? qcInspections
@@ -102,16 +103,17 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
         ? anonymizedMargins
         : anonymizedMargins.filter((m) => m.location === movLocation);
 
-    // 1. First-pass QC (%)
     const firstAttemptQc = fQc.filter((q) => q.attempt_no === 1);
     const qcPassPct =
       firstAttemptQc.length > 0
         ? Number(
-            ((firstAttemptQc.filter((q) => q.passed).length / firstAttemptQc.length) * 100).toFixed(1)
+            (
+              (firstAttemptQc.filter((q) => q.passed).length / firstAttemptQc.length) *
+              100
+            ).toFixed(1)
           )
         : 0;
 
-    // 2. Average lead time (days, lower is better)
     const avgLeadTime =
       fOrders.length > 0
         ? Number(
@@ -119,7 +121,6 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
           )
         : 0;
 
-    // 3. Workshops with new buyer (%)
     const newBuyerPct =
       fWorkshops.length > 0
         ? Number(
@@ -130,7 +131,6 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
           )
         : 0;
 
-    // 4. Valid origin batches SAH (%)
     const validBatchPct =
       fBatches.length > 0
         ? Number(
@@ -144,15 +144,15 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
       (b) => b.verification_status === 'TERVERIFIKASI_BERTAHAP'
     ).length;
 
-    // 5. Active workshops 30d (%)
     const activeWorkshopPct =
       fWorkshops.length > 0
         ? Number(
-            ((fWorkshops.filter((w) => w.is_active_30d).length / fWorkshops.length) * 100).toFixed(1)
+            ((fWorkshops.filter((w) => w.is_active_30d).length / fWorkshops.length) * 100).toFixed(
+              1
+            )
           )
         : 0;
 
-    // 6. Anonymized median net margin (%)
     const marginSource =
       fAnonMargins.length > 0
         ? fAnonMargins.map((m) => m.net_margin_pct)
@@ -308,7 +308,8 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
       }
     }
 
-    const header = 'Kode,Indikator,Dimensi,Baseline,Ambang_70pct,Target_100pct,Realisasi,Satuan,Catatan';
+    const header =
+      'Kode,Indikator,Dimensi,Baseline,Ambang_70pct,Target_100pct,Realisasi,Satuan,Catatan';
     const rows = movMetrics.items.map(
       (m) =>
         `${m.id},"${m.name}","${m.dimension}",${m.baseline},${m.threshold70},${m.target100},${m.actual},"${m.unit.trim()}","${m.note}"`
@@ -371,9 +372,13 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
           return false;
       } else if (auditFilter === 'SYNC') {
         if (
-          !['UPDATE_PRIVATE_HPP', 'DELETE_PRIVATE_HPP', 'SYNC_PUSH', 'EXPORT_MOV_DATA', 'LOGIN'].includes(
-            a.action
-          )
+          ![
+            'UPDATE_PRIVATE_HPP',
+            'DELETE_PRIVATE_HPP',
+            'SYNC_PUSH',
+            'EXPORT_MOV_DATA',
+            'LOGIN',
+          ].includes(a.action)
         )
           return false;
       }
@@ -393,11 +398,11 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
   const syncedCount = syncQueue.filter((i) => i.status === 'SYNCED').length;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Sub-navigation pills filtered strictly by API_CONTRACT.md Table 2.1 */}
       {allowedSubtabs.length > 1 && (
         <div
-          className="grid gap-1.5 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-2xs"
+          className="sketch-card-flat grid gap-1.5 p-1.5"
           style={{ gridTemplateColumns: `repeat(${allowedSubtabs.length}, minmax(0, 1fr))` }}
         >
           {(
@@ -418,10 +423,10 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
               <button
                 key={key}
                 onClick={() => setSubtab(key)}
-                className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
+                className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition ${
                   subtab === key
-                    ? 'bg-emerald-900 text-white shadow-2xs'
-                    : 'text-stone-600 hover:bg-stone-100'
+                    ? 'bg-[#1a1a1a] text-white shadow-[2px_2px_0_#ff5b46]'
+                    : 'text-[#5a5a5a] hover:bg-[#fff2ef] hover:text-[#1a1a1a]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -433,60 +438,69 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
 
       {/* ================= SUBTAB 1: DASHBOARD 6 KPI MOV ================= */}
       {subtab === 'mov' && (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-950 via-emerald-950 to-stone-900 p-4 text-white shadow-md">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-5">
+          {/* Dark Editorial Band inspired by Reference Awards Section */}
+          <div className="sketch-card-dark relative overflow-hidden p-5 sm:p-6">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2 -bottom-6 font-display text-[110px] leading-none font-bold text-white/[0.06] select-none sm:text-[150px]"
+            >
+              MOV
+            </span>
+
+            <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
               <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-                  <TrendingUp className="h-3 w-3" />
-                  Evaluasi Indikator Kinerja (MOV)
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.18em] text-[#ff5b46] uppercase">
+                  <TrendingUp className="h-3.5 w-3.5" />
+                  EVALUASI INDIKATOR KINERJA (MOV)
                 </span>
-                <h2 className="mt-1.5 text-lg font-bold">
-                  Dashboard 6 Indikator Operasional KriyaEkspor
+                <h2 className="mt-1.5 font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
+                  Dashboard <span className="text-[#ff5b46]">6 Indikator</span> Operasional
                 </h2>
-                <p className="mt-0.5 text-xs text-emerald-100/90">
+                <p className="mt-1 max-w-lg text-xs leading-relaxed text-white/70">
                   Realisasi dihitung langsung dari data operasional lintas sentra terhadap ambang
                   kelayakan 70% dan target penuh.
                 </p>
               </div>
-              <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-center">
-                <p className="text-[10px] uppercase tracking-wider text-emerald-200">
-                  Indikator &ge; Ambang 70%
+              <div className="rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-center">
+                <p className="font-mono text-[9px] font-bold tracking-widest text-white/60 uppercase">
+                  LOLOS AMBANG 70%
                 </p>
-                <p className="text-2xl font-extrabold text-amber-300">
-                  {movMetrics.passedThreshold} / 6
+                <p className="mt-0.5 font-display text-3xl font-bold text-[#ff5b46]">
+                  {movMetrics.passedThreshold}
+                  <span className="text-lg text-white/50"> / 6</span>
                 </p>
               </div>
             </div>
 
             {/* Filter Wilayah & Export Open Standard */}
-            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-3">
+            <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/15 pt-4">
               <div className="flex flex-wrap gap-1.5">
                 {(['ALL', 'Jepara', 'Yogyakarta', 'Bali'] as const).map((loc) => (
                   <button
                     key={loc}
                     onClick={() => setMovLocation(loc)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                    className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
                       movLocation === loc
-                        ? 'bg-amber-400 text-stone-950'
-                        : 'bg-white/10 text-white hover:bg-white/20'
+                        ? 'border-[#ff5b46] bg-[#ff5b46] text-white'
+                        : 'border-white/25 bg-transparent text-white/80 hover:border-white hover:text-white'
                     }`}
                   >
-                    {loc === 'ALL' ? 'Semua Wilayah (3 Pilot)' : loc}
+                    {loc === 'ALL' ? 'Semua Wilayah' : loc}
                   </button>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 <button
                   onClick={handleExportJson}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                  className="btn-coral-on-dark px-3.5 py-1.5 text-xs"
                 >
                   <FileJson className="h-3.5 w-3.5" />
-                  Ekspor JSON Terbuka
+                  Ekspor JSON
                 </button>
                 <button
                   onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/25"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/35 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-white hover:text-[#1a1a1a]"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" />
                   Ekspor CSV
@@ -496,7 +510,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
           </div>
 
           {/* 6 KPI Cards */}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             {movMetrics.items.map((m) => {
               const reachedTarget = m.lowerIsBetter
                 ? m.actual > 0 && m.actual <= m.target100
@@ -505,96 +519,98 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                 ? m.actual > 0 && m.actual <= m.threshold70
                 : m.actual >= m.threshold70;
 
-              // Progress calculation from baseline -> target100
               let progressPct = 0;
               if (m.lowerIsBetter) {
                 const totalGain = m.baseline - m.target100;
                 const currentGain = m.baseline - m.actual;
-                progressPct = totalGain > 0 ? Math.max(0, Math.min(100, (currentGain / totalGain) * 100)) : 0;
+                progressPct =
+                  totalGain > 0 ? Math.max(0, Math.min(100, (currentGain / totalGain) * 100)) : 0;
               } else {
                 const totalGain = m.target100 - m.baseline;
                 const currentGain = m.actual - m.baseline;
-                progressPct = totalGain > 0 ? Math.max(0, Math.min(100, (currentGain / totalGain) * 100)) : 0;
+                progressPct =
+                  totalGain > 0 ? Math.max(0, Math.min(100, (currentGain / totalGain) * 100)) : 0;
               }
 
               return (
-                <div
-                  key={m.id}
-                  className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs"
-                >
+                <div key={m.id} className="sketch-card p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="text-[11px] font-bold text-stone-400">
+                      <span className="font-mono text-[10px] font-bold tracking-wider text-[#ff5b46] uppercase">
                         {m.id} · {m.dimension}
                       </span>
-                      <h3 className="text-sm font-bold text-stone-900">{m.name}</h3>
+                      <h3 className="mt-0.5 font-display text-sm font-bold text-[#1a1a1a]">
+                        {m.name}
+                      </h3>
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      className={`shrink-0 rounded-full border-[1.5px] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                         reachedTarget
-                          ? 'bg-emerald-100 text-emerald-900'
+                          ? 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
                           : reachedThreshold
-                          ? 'bg-amber-100 text-amber-900'
-                          : 'bg-rose-100 text-rose-800'
+                          ? 'border-[#d97706] bg-[#fef7e6] text-[#1a1a1a]'
+                          : 'border-[#ff5b46] bg-[#fff2ef] text-[#1a1a1a]'
                       }`}
                     >
                       {reachedTarget
                         ? 'Target Tercapai'
                         : reachedThreshold
-                        ? 'Lolos Ambang 70%'
+                        ? 'Lolos 70%'
                         : 'Perlu Akselerasi'}
                     </span>
                   </div>
 
-                  <div className="mt-3 flex items-baseline justify-between">
-                    <div className="text-2xl font-extrabold text-emerald-950">
+                  <div className="mt-3.5 flex items-baseline justify-between">
+                    <div className="font-display text-3xl font-bold text-[#1a1a1a]">
                       {m.actual}
-                      <span className="text-sm font-semibold text-stone-500">{m.unit}</span>
+                      <span className="text-sm font-semibold text-[#6b6b6b]">{m.unit}</span>
                     </div>
-                    <div className="text-right text-[11px] text-stone-500">
+                    <div className="text-right font-mono text-[10px] text-[#6b6b6b]">
                       <div>
-                        Baseline: <strong className="text-stone-700">{m.baseline}{m.unit}</strong>
+                        Base: <strong className="text-[#1a1a1a]">{m.baseline}{m.unit}</strong>
                       </div>
                       <div>
-                        Ambang 70%: <strong className="text-amber-700">{m.threshold70}{m.unit}</strong> · Target:{' '}
-                        <strong className="text-emerald-700">{m.target100}{m.unit}</strong>
+                        70%: <strong className="text-[#ff5b46]">{m.threshold70}{m.unit}</strong> ·
+                        Target: <strong className="text-[#059669]">{m.target100}{m.unit}</strong>
                       </div>
                     </div>
                   </div>
 
                   {/* Progress bar with 70% marker */}
-                  <div className="relative mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-stone-100">
+                  <div className="relative mt-3 h-3 w-full overflow-hidden rounded-full border-[1.5px] border-[#1a1a1a] bg-[#f6f5f2]">
                     <div
-                      className={`h-full rounded-full transition-all ${
+                      className={`h-full transition-all ${
                         reachedTarget
-                          ? 'bg-emerald-600'
+                          ? 'bg-[#059669]'
                           : reachedThreshold
-                          ? 'bg-amber-500'
-                          : 'bg-rose-500'
+                          ? 'bg-[#1a1a1a]'
+                          : 'bg-[#ff5b46]'
                       }`}
                       style={{ width: `${Math.round(progressPct)}%` }}
                     />
                     <div
                       title="Ambang Kelayakan 70%"
-                      className="absolute top-0 bottom-0 left-[70%] w-0.5 bg-stone-900/60"
+                      className="absolute top-0 bottom-0 left-[70%] w-0.5 bg-[#ff5b46]"
                     />
                   </div>
-                  <p className="mt-2 text-[11px] text-stone-600">{m.note}</p>
+                  <p className="mt-2.5 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                    {m.note}
+                  </p>
                 </div>
               );
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white p-3 text-xs text-stone-700">
+          <div className="sketch-card-flat flex flex-wrap items-center justify-between gap-3 p-4 text-xs text-[#272727]">
             <div className="flex items-start gap-2.5">
-              <Download className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+              <Download className="mt-0.5 h-4 w-4 shrink-0 text-[#ff5b46]" />
               <div>
                 Ekspor data menggunakan format standar terbuka <strong>JSON</strong>,{' '}
                 <strong>CSV</strong>, dan skema <strong>OpenAPI 3.0</strong> untuk integrasi
                 Lembaga Verifikasi. Rincian HPP privat bengkel otomatis dikecualikan.
               </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               <button
                 onClick={async () => {
                   try {
@@ -609,7 +625,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                     onNotify('Gagal mengunduh OpenAPI (pastikan terhubung ke server).');
                   }
                 }}
-                className="rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-[11px] font-semibold text-stone-800 hover:bg-stone-100"
+                className="btn-outline px-3.5 py-1.5 text-[11px]"
               >
                 Unduh OpenAPI 3.0
               </button>
@@ -627,7 +643,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                     onNotify('Gagal mengunduh feed adapter (pastikan terhubung ke server).');
                   }
                 }}
-                className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100"
+                className="btn-coral px-3.5 py-1.5 text-[11px]"
               >
                 Ekspor Adapter Verifikasi
               </button>
@@ -646,38 +662,35 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
         <WorkshopsSection user={user} isOffline={isOffline} onNotify={onNotify} />
       )}
 
-      {/* ================= SUBTAB 4: ANTREAN SINKRONISASI OFFLINE (PERAJIN / PEMASOK / ADMIN) ================= */}
+      {/* ================= SUBTAB 4: ANTREAN SINKRONISASI OFFLINE ================= */}
       {subtab === 'sync' && allowedSubtabs.includes('sync') && (
         <div className="space-y-4">
-          {/* Sync Queue & Conflict Resolution Inspector (US-10) */}
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="sketch-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#1a1a1a]/25 pb-3.5">
               <div>
-                <h3 className="text-sm font-bold text-stone-900">
+                <p className="editorial-kicker">OFFLINE-FIRST SYNC QUEUE</p>
+                <h3 className="font-display text-base font-bold text-[#1a1a1a]">
                   Antrean Sinkronisasi Offline
                 </h3>
-                <p className="text-xs text-stone-500">
+                <p className="mt-0.5 font-mono text-[11px] text-[#6b6b6b]">
                   {pendingSyncItems.length} tertunda · {conflictSyncItems.length} konflik ·{' '}
                   {syncedCount} tersinkron
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {syncedCount > 0 && (
                   <button
                     onClick={async () => {
                       await clearSyncedQueueHistory();
                       onNotify('Riwayat antrean yang sudah tersinkron dibersihkan.');
                     }}
-                    className="rounded-xl border border-stone-200 px-2.5 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
+                    className="btn-outline px-3.5 py-1.5 text-xs"
                   >
                     Bersihkan Riwayat
                   </button>
                 )}
                 {pendingSyncItems.length > 0 && !isOffline && (
-                  <button
-                    onClick={onSyncNow}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
-                  >
+                  <button onClick={onSyncNow} className="btn-coral px-4 py-1.5 text-xs">
                     <RefreshCw className="h-3.5 w-3.5" />
                     Sinkronkan Sekarang ({pendingSyncItems.length})
                   </button>
@@ -686,41 +699,41 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
             </div>
 
             {syncQueue.length === 0 ? (
-              <div className="mt-3 flex items-center gap-2 rounded-xl bg-stone-50 p-3 text-xs text-stone-600">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <div className="sketch-card-paper mt-4 flex items-center gap-2.5 p-3.5 text-xs text-[#272727]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669]" />
                 Seluruh transaksi sudah tersinkron dengan server. Perubahan yang dibuat saat
                 offline akan muncul di daftar ini.
               </div>
             ) : (
-              <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
+              <div className="mt-4 max-h-80 space-y-2.5 overflow-y-auto">
                 {syncQueue.map((item) => (
                   <div
                     key={item.id}
-                    className={`space-y-2 rounded-xl border px-3 py-2.5 text-xs ${
+                    className={`space-y-2 rounded-xl border-[1.5px] px-3.5 py-3 text-xs ${
                       item.status === 'CONFLICT'
-                        ? 'border-rose-300 bg-rose-50/70'
-                        : 'border-stone-100 bg-stone-50'
+                        ? 'border-[#ff5b46] bg-[#fff2ef]'
+                        : 'border-[#1a1a1a]/25 bg-[#f6f5f2]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="font-mono text-[10px] font-bold text-stone-500">
+                        <span className="font-mono text-[10px] font-bold text-[#6b6b6b] uppercase">
                           {item.operation} · {item.entity}
                         </span>
-                        <p className="font-medium text-stone-800">{item.summary}</p>
+                        <p className="mt-0.5 font-bold text-[#1a1a1a]">{item.summary}</p>
                         {item.conflict_message && (
-                          <p className="mt-1 text-[11px] font-semibold text-rose-800">
+                          <p className="mt-1 text-[11px] font-bold text-[#ff5b46]">
                             Konflik: {item.conflict_message}
                           </p>
                         )}
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                           item.status === 'CONFLICT'
-                            ? 'bg-rose-200 text-rose-900'
+                            ? 'border-[#1a1a1a] bg-[#ff5b46] text-white'
                             : item.status === 'PENDING'
-                            ? 'bg-amber-100 text-amber-900'
-                            : 'bg-emerald-100 text-emerald-800'
+                            ? 'border-[#d97706] bg-[#fef7e6] text-[#1a1a1a]'
+                            : 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
                         }`}
                       >
                         {item.status}
@@ -734,7 +747,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                             await resolveConflictUseServer(item.id);
                             onNotify('Konflik diselesaikan dengan mengambil versi server terbaru.');
                           }}
-                          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100"
+                          className="btn-outline px-3 py-1 text-[11px]"
                         >
                           Gunakan Versi Server
                         </button>
@@ -748,7 +761,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                                 : 'Gagal mengirim ulang perubahan.'
                             );
                           }}
-                          className="rounded-lg bg-emerald-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
+                          className="btn-coral px-3 py-1 text-[11px]"
                         >
                           Kirim Ulang (Timpa Server)
                         </button>
@@ -762,21 +775,21 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* ================= SUBTAB 5: AUDIT LOG (ADMIN / DINAS / VERIFIER / DESAINER IP ONLY) ================= */}
+      {/* ================= SUBTAB 5: AUDIT LOG ================= */}
       {subtab === 'audit' && allowedSubtabs.includes('audit') && (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="sketch-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-800" />
-                <h3 className="text-sm font-bold text-stone-900">
+                <ShieldCheck className="h-4 w-4 text-[#ff5b46]" />
+                <h3 className="font-display text-base font-bold text-[#1a1a1a]">
                   {user.role === 'DESAINER'
                     ? `Log Akses IP Desain Anda (${filteredAudits.length})`
                     : `Jejak Audit Sistem (${filteredAudits.length})`}
                 </h3>
               </div>
               {user.role !== 'DESAINER' && (
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1.5">
                   {(
                     [
                       ['ALL', 'Semua'],
@@ -789,10 +802,10 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                     <button
                       key={k}
                       onClick={() => setAuditFilter(k)}
-                      className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
                         auditFilter === k
-                          ? 'bg-stone-900 text-white'
-                          : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                          ? 'border-[#1a1a1a] bg-[#1a1a1a] text-white'
+                          : 'border-[#1a1a1a]/25 bg-white text-[#272727] hover:border-[#1a1a1a]'
                       }`}
                     >
                       {label}
@@ -806,34 +819,34 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
               value={auditSearch}
               onChange={(e) => setAuditSearch(e.target.value)}
               placeholder="Cari berdasarkan nama aktor, kode pesanan/batch, atau aktivitas..."
-              className="mt-2.5 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-xs focus:border-emerald-700 focus:outline-none"
+              className="sketch-input mt-3 px-3.5 py-2 text-xs"
             />
 
-            <div className="mt-3 space-y-2">
+            <div className="mt-4 space-y-2.5">
               {filteredAudits.map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-xl border border-stone-100 bg-stone-50/70 p-3 text-xs"
+                  className="rounded-xl border border-[#1a1a1a]/20 bg-[#f6f5f2] p-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                           ROLE_COLORS[log.actor_role]
                         }`}
                       >
                         {ROLE_LABELS[log.actor_role]}
                       </span>
-                      <span className="font-semibold text-stone-900">{log.actor_name}</span>
-                      <span className="rounded bg-stone-200 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-stone-700">
+                      <span className="font-bold text-[#1a1a1a]">{log.actor_name}</span>
+                      <span className="rounded-md border border-[#1a1a1a]/20 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#ff5b46]">
                         {log.action}
                       </span>
                     </div>
-                    <span className="font-mono text-[10px] text-stone-500">
+                    <span className="font-mono text-[10px] text-[#6b6b6b]">
                       {new Date(log.created_at).toLocaleString('id-ID')}
                     </span>
                   </div>
-                  <p className="mt-1.5 leading-relaxed text-stone-700">{log.summary}</p>
+                  <p className="mt-1.5 leading-relaxed text-[#272727]">{log.summary}</p>
                 </div>
               ))}
             </div>

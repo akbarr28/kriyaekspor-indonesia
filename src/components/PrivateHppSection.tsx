@@ -119,9 +119,9 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
 
   if (user.role !== 'PERAJIN' || !user.workshop_id) {
     return (
-      <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-xs text-stone-600">
-        <Lock className="mx-auto h-6 w-6 text-stone-400" />
-        <p className="mt-2 font-semibold text-stone-800">
+      <div className="sketch-card p-6 text-center text-xs text-[#5a5a5a]">
+        <Lock className="mx-auto h-6 w-6 text-[#ff5b46]" />
+        <p className="mt-2 font-display font-bold text-[#1a1a1a]">
           Modul HPP &amp; Margin Privat hanya tersedia untuk pemilik bengkel.
         </p>
       </div>
@@ -129,77 +129,104 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      {/* Dark Vault Banner */}
+      <div className="sketch-card-dark relative overflow-hidden p-5">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-2 -bottom-6 font-display text-[96px] leading-none font-bold text-white/[0.05] select-none"
+        >
+          HPP
+        </span>
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#ff5b46] uppercase">
+              BRANKAS PRIVAT TIER-3 · HANYA BENGKEL ANDA
+            </p>
+            <h3 className="mt-1 flex items-center gap-2 font-display text-lg font-bold text-white">
+              <Lock className="h-4 w-4 text-[#ff5b46]" />
+              {user.organization} ({myCosts.length} Catatan)
+            </h3>
+          </div>
+          {myOrders.length > 0 && (
+            <button
+              onClick={() => openEditorForOrder(myOrders[0].id)}
+              className="btn-coral-on-dark px-4 py-2 text-xs"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Catat / Hitung HPP
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Financial Summary Cards */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-          <p className="text-[11px] text-stone-500">Total Pendapatan</p>
-          <p className="mt-1 text-sm font-bold text-stone-900">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="sketch-card p-3.5">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+            Pendapatan
+          </p>
+          <p className="mt-1.5 font-display text-sm font-bold text-[#1a1a1a]">
             {formatRupiah(summary.totalRevenue)}
           </p>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-          <p className="text-[11px] text-stone-500">Total HPP</p>
-          <p className="mt-1 text-sm font-bold text-stone-900">{formatRupiah(summary.totalHpp)}</p>
+        <div className="sketch-card p-3.5">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+            Total HPP
+          </p>
+          <p className="mt-1.5 font-display text-sm font-bold text-[#1a1a1a]">
+            {formatRupiah(summary.totalHpp)}
+          </p>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-          <p className="text-[11px] text-stone-500">Total Laba Bersih</p>
+        <div className="sketch-card p-3.5">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+            Laba Bersih
+          </p>
           <p
-            className={`mt-1 text-sm font-bold ${
-              summary.totalProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'
+            className={`mt-1.5 font-display text-sm font-bold ${
+              summary.totalProfit >= 0 ? 'text-[#059669]' : 'text-[#ff5b46]'
             }`}
           >
             {formatRupiah(summary.totalProfit)}
           </p>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-          <p className="text-[11px] text-stone-500">Rata-rata Margin</p>
-          <p className="mt-1 text-lg font-extrabold text-emerald-800">{summary.avgMargin}%</p>
+        <div className="sketch-card p-3.5">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+            Rata-rata Margin
+          </p>
+          <p className="mt-1.5 font-display text-2xl font-bold text-[#ff5b46]">
+            {summary.avgMargin}%
+          </p>
         </div>
-      </div>
-
-      {/* Header & Add Action */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Lock className="h-4 w-4 text-emerald-700" />
-          <h3 className="text-sm font-bold text-stone-900">
-            Catatan HPP Privat — {user.organization} ({myCosts.length})
-          </h3>
-        </div>
-        {myOrders.length > 0 && (
-          <button
-            onClick={() => openEditorForOrder(myOrders[0].id)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-950"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Catat / Hitung HPP
-          </button>
-        )}
       </div>
 
       {/* Calculator Form */}
       {showForm && (
-        <form
-          onSubmit={handleSave}
-          className="space-y-3 rounded-2xl border border-emerald-300 bg-white p-4 shadow-sm"
-        >
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-bold text-stone-900">Kalkulator HPP &amp; Margin Privat</h4>
+        <form onSubmit={handleSave} className="sketch-card space-y-4 p-5">
+          <div className="flex items-center justify-between border-b border-dashed border-[#1a1a1a]/25 pb-3">
+            <div>
+              <p className="editorial-kicker">KALKULATOR HPP INTERNAL</p>
+              <h4 className="font-display text-base font-bold text-[#1a1a1a]">
+                Kalkulator HPP &amp; Margin Privat
+              </h4>
+            </div>
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="text-xs font-semibold text-stone-500 hover:text-stone-800"
+              className="btn-outline px-3 py-1 text-xs"
             >
               Tutup
             </button>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700">Pilih Pesanan</label>
+            <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              Pilih Pesanan
+            </label>
             <select
               value={selectedOrderId}
               onChange={(e) => openEditorForOrder(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs"
+              className="sketch-input mt-1 px-3 py-2 text-xs font-semibold"
             >
               {myOrders.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -210,9 +237,9 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
             </select>
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-stone-700">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
                 Biaya Bahan Baku (Rp)
               </label>
               <input
@@ -221,11 +248,11 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
                 step={50000}
                 value={materialCost}
                 onChange={(e) => setMaterialCost(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                className="sketch-input mt-1 px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
                 Biaya Tenaga Kerja / Tukang (Rp)
               </label>
               <input
@@ -234,11 +261,11 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
                 step={50000}
                 value={laborCost}
                 onChange={(e) => setLaborCost(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                className="sketch-input mt-1 px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
                 Overhead, Pengeringan &amp; Kemasan (Rp)
               </label>
               <input
@@ -247,11 +274,11 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
                 step={50000}
                 value={overheadCost}
                 onChange={(e) => setOverheadCost(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                className="sketch-input mt-1 px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
                 Nilai Kontrak / Pendapatan (Rp)
               </label>
               <input
@@ -260,58 +287,46 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
                 step={50000}
                 value={revenue}
                 onChange={(e) => setRevenue(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                className="sketch-input mt-1 px-3 py-2 text-xs"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-stone-700">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
                 Catatan Biaya Internal (Opsional)
               </label>
               <input
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Mis. biaya kiln-dry tambahan, lembur tukang..."
-                className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                className="sketch-input mt-1 px-3 py-2 text-xs"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 rounded-xl bg-stone-50 p-3 text-center">
+          <div className="grid grid-cols-3 gap-2 rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] p-3.5 text-center text-white">
             <div>
-              <p className="text-[10px] text-stone-500">Total HPP</p>
-              <p className="text-xs font-bold text-stone-900">{formatRupiah(liveTotalCost)}</p>
+              <p className="font-mono text-[10px] text-white/60 uppercase">Total HPP</p>
+              <p className="mt-0.5 font-display text-xs font-bold">{formatRupiah(liveTotalCost)}</p>
             </div>
             <div>
-              <p className="text-[10px] text-stone-500">Laba Bersih</p>
+              <p className="font-mono text-[10px] text-white/60 uppercase">Laba Bersih</p>
               <p
-                className={`text-xs font-bold ${
-                  liveProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                className={`mt-0.5 font-display text-xs font-bold ${
+                  liveProfit >= 0 ? 'text-[#34d399]' : 'text-[#ff5b46]'
                 }`}
               >
                 {formatRupiah(liveProfit)}
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-stone-500">Margin Bersih</p>
-              <p
-                className={`text-sm font-extrabold ${
-                  liveMarginPct >= 18
-                    ? 'text-emerald-700'
-                    : liveMarginPct >= 16
-                    ? 'text-amber-700'
-                    : 'text-rose-700'
-                }`}
-              >
+              <p className="font-mono text-[10px] text-white/60 uppercase">Margin Bersih</p>
+              <p className="mt-0.5 font-display text-base font-bold text-[#ff5b46]">
                 {liveMarginPct}%
               </p>
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-900 py-2.5 text-xs font-bold text-white hover:bg-emerald-950 disabled:opacity-60"
-          >
+          <button type="submit" disabled={saving} className="btn-coral w-full py-2.5 text-xs">
             <Save className="h-4 w-4" />
             {saving ? 'Menyimpan...' : 'Simpan Catatan HPP Privat'}
           </button>
@@ -319,72 +334,72 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
       )}
 
       {/* List of Private HPP Entries */}
-      <div className="space-y-3">
+      <div className="space-y-3.5">
         {myCosts.map((c) => {
           const totalHpp = c.material_cost + c.labor_cost + c.overhead_cost;
           const netProfit = c.revenue_received - totalHpp;
           return (
-            <div key={c.id} className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
+            <div key={c.id} className="sketch-card p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-emerald-900">
+                    <span className="font-mono text-sm font-bold text-[#1a1a1a]">
                       {c.order_code}
                     </span>
                     {c.sync_status === 'PENDING' && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-                        <CloudOff className="h-3 w-3" /> Offline
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#1a1a1a] bg-[#fff2ef] px-2 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a]">
+                        <CloudOff className="h-3 w-3 text-[#ff5b46]" /> Offline
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-stone-500">
-                    Pendapatan: <strong>{formatRupiah(c.revenue_received)}</strong>
+                  <p className="mt-0.5 text-xs text-[#5a5a5a]">
+                    Pendapatan: <strong className="text-[#1a1a1a]">{formatRupiah(c.revenue_received)}</strong>
                   </p>
                 </div>
                 <span
-                  className={`rounded-xl px-2.5 py-1 text-sm font-extrabold ${
+                  className={`rounded-full border-[1.5px] px-3 py-1 font-mono text-xs font-bold ${
                     c.net_margin_pct >= 18
-                      ? 'bg-emerald-100 text-emerald-900'
+                      ? 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
                       : c.net_margin_pct >= 16
-                      ? 'bg-amber-100 text-amber-900'
-                      : 'bg-rose-100 text-rose-800'
+                      ? 'border-[#d97706] bg-[#fef7e6] text-[#1a1a1a]'
+                      : 'border-[#ff5b46] bg-[#fff2ef] text-[#1a1a1a]'
                   }`}
                 >
                   Margin {c.net_margin_pct}%
                 </span>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-stone-50 p-2.5 text-xs sm:grid-cols-4">
+              <div className="sketch-card-paper mt-3 grid grid-cols-2 gap-2.5 p-3 text-xs sm:grid-cols-4">
                 <div>
-                  <span className="text-[10px] text-stone-500">Bahan Baku</span>
-                  <p className="font-semibold text-stone-800">{formatRupiah(c.material_cost)}</p>
+                  <span className="font-mono text-[10px] text-[#6b6b6b] uppercase">Bahan Baku</span>
+                  <p className="mt-0.5 font-bold text-[#1a1a1a]">{formatRupiah(c.material_cost)}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] text-stone-500">Tenaga Kerja</span>
-                  <p className="font-semibold text-stone-800">{formatRupiah(c.labor_cost)}</p>
+                  <span className="font-mono text-[10px] text-[#6b6b6b] uppercase">Tenaga Kerja</span>
+                  <p className="mt-0.5 font-bold text-[#1a1a1a]">{formatRupiah(c.labor_cost)}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] text-stone-500">Overhead</span>
-                  <p className="font-semibold text-stone-800">{formatRupiah(c.overhead_cost)}</p>
+                  <span className="font-mono text-[10px] text-[#6b6b6b] uppercase">Overhead</span>
+                  <p className="mt-0.5 font-bold text-[#1a1a1a]">{formatRupiah(c.overhead_cost)}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] text-stone-500">Laba Bersih</span>
-                  <p className="font-bold text-emerald-800">{formatRupiah(netProfit)}</p>
+                  <span className="font-mono text-[10px] text-[#6b6b6b] uppercase">Laba Bersih</span>
+                  <p className="mt-0.5 font-bold text-[#059669]">{formatRupiah(netProfit)}</p>
                 </div>
               </div>
 
-              {c.notes && <p className="mt-2 text-xs text-stone-600">Catatan: {c.notes}</p>}
+              {c.notes && <p className="mt-2.5 text-xs text-[#5a5a5a]">Catatan: {c.notes}</p>}
 
-              <div className="mt-2.5 flex justify-end gap-2">
+              <div className="mt-3 flex justify-end gap-2 border-t border-dashed border-[#1a1a1a]/20 pt-2.5">
                 <button
                   onClick={() => openEditorForOrder(c.order_id)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100"
+                  className="btn-outline px-3 py-1 text-[11px]"
                 >
                   <Edit3 className="h-3 w-3" /> Ubah
                 </button>
                 <button
                   onClick={() => handleDelete(c.id, c.order_code)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+                  className="btn-ink px-3 py-1 text-[11px]"
                 >
                   <Trash2 className="h-3 w-3" /> Hapus
                 </button>

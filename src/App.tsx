@@ -11,7 +11,6 @@ import {
   Package,
   Palette,
   RefreshCw,
-  Shield,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -51,6 +50,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<MainTabId>('home');
   const [targetSubtab, setTargetSubtab] = useState<string | undefined>(undefined);
   const [navNonce, setNavNonce] = useState(0);
+  const [scrollPct, setScrollPct] = useState(0);
 
   const [browserOnline, setBrowserOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -69,6 +69,21 @@ export default function App() {
       window.clearTimeout(toastTimerRef.current);
     }
     toastTimerRef.current = window.setTimeout(() => setToast(null), 4000);
+  }, []);
+
+  // Reading / scroll progress bar matching editorial CSS reference
+  useEffect(() => {
+    const onScroll = () => {
+      const el = document.documentElement;
+      const max = el.scrollHeight - el.clientHeight;
+      if (max <= 0) {
+        setScrollPct(0);
+      } else {
+        setScrollPct(Math.min(100, Math.round((window.scrollY / max) * 100)));
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   // Bootstrap authenticated session (hydrates IndexedDB from SQLite when online)
@@ -190,12 +205,17 @@ export default function App() {
 
   if (bootstrapping) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-stone-50 p-6 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-900 text-amber-400">
-          <Shield className="h-6 w-6 animate-pulse" />
+      <div className="flex min-h-screen flex-col items-center justify-center bg-white p-6 text-center">
+        <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] font-display text-lg font-bold text-white shadow-[3px_3px_0_#ff5b46]">
+          KE
+          <span className="absolute -top-1 -right-1 h-3 w-3 animate-ping rounded-full bg-[#ff5b46]" />
         </div>
-        <h1 className="mt-4 text-base font-bold text-stone-900">Memuat KriyaEkspor...</h1>
-        <p className="mt-1 text-xs text-stone-500">Memeriksa sesi dan penyimpanan lokal</p>
+        <h1 className="mt-5 font-display text-lg font-bold text-[#1a1a1a]">
+          Memuat KriyaEkspor...
+        </h1>
+        <p className="mt-1 font-mono text-[11px] tracking-wider text-[#6b6b6b] uppercase">
+          Memeriksa sesi &amp; penyimpanan lokal
+        </p>
       </div>
     );
   }
@@ -207,42 +227,90 @@ export default function App() {
   const activeNavLabel = visibleNavItems.find((n) => n.id === activeTab)?.label ?? 'Beranda';
 
   return (
-    <div className="min-h-screen bg-stone-100/80 pb-20 md:flex md:pb-0">
+    <div className="relative min-h-screen bg-white pb-24 text-[#1a1a1a] md:flex md:pb-0">
+      {/* Top coral scroll progress rail */}
+      <div
+        className="coral-progress-rail"
+        style={{ width: `${Math.max(scrollPct, 0)}%` }}
+        aria-hidden="true"
+      />
+
+      {/* Architectural vertical guide lines (desktop) */}
+      <div className="editorial-grid-lines hidden md:block" aria-hidden="true">
+        <span className="gl-1" />
+        <span className="gl-2" />
+        <span className="gl-3" />
+        <span className="gl-4" />
+        <span className="gl-5" />
+      </div>
+
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-stone-200 bg-white md:sticky md:top-0 md:flex md:h-screen">
-        <div className="border-b border-stone-200 bg-emerald-950 p-4 text-white">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 font-black text-emerald-950">
+      <aside className="relative z-20 hidden w-64 shrink-0 flex-col border-r-[1.5px] border-[#1a1a1a] bg-white md:sticky md:top-0 md:flex md:h-screen">
+        <div className="border-b-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] p-5 text-white">
+          <div className="flex items-center gap-3">
+            <div className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white font-display text-sm font-bold text-[#1a1a1a] shadow-[2.5px_2.5px_0_#ff5b46]">
               KE
+              <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#ff5b46]" />
             </div>
-            <div>
-              <h1 className="text-sm font-extrabold tracking-tight">KriyaEkspor</h1>
-              <p className="text-[11px] text-emerald-200">{ROLE_LABELS[activeUser.role]}</p>
+            <div className="min-w-0">
+              <h1 className="font-display text-base font-bold tracking-tight">
+                Kriya<span className="text-[#ff5b46]">Ekspor</span>
+              </h1>
+              <p className="truncate font-mono text-[10px] tracking-wider text-white/70 uppercase">
+                {ROLE_LABELS[activeUser.role]}
+              </p>
             </div>
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
-          {visibleNavItems.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => handleNavigate(id)}
-              className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
-                activeTab === id
-                  ? 'bg-emerald-900 text-white shadow-2xs'
-                  : 'text-stone-700 hover:bg-stone-100'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </button>
-          ))}
+        <div className="px-4 pt-4 pb-1">
+          <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#8f8f8f] uppercase">
+            NAVIGASI PORTAL
+          </p>
+        </div>
+
+        <nav className="flex-1 space-y-1.5 px-3 py-2">
+          {visibleNavItems.map(({ id, label, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                onClick={() => handleNavigate(id)}
+                className={`group flex w-full items-center justify-between rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-sm font-bold transition ${
+                  active
+                    ? 'border-[#1a1a1a] bg-[#1a1a1a] text-white shadow-[2.5px_2.5px_0_#ff5b46]'
+                    : 'border-transparent text-[#272727] hover:border-[#1a1a1a] hover:bg-[#fff2ef]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon
+                    className={`h-4 w-4 ${
+                      active ? 'text-[#ff5b46]' : 'text-[#6b6b6b] group-hover:text-[#ff5b46]'
+                    }`}
+                  />
+                  <span>{label}</span>
+                </span>
+                {active && <span className="h-2 w-2 rounded-full bg-[#ff5b46]" />}
+              </button>
+            );
+          })}
         </nav>
 
-        <div className="border-t border-stone-200 p-3">
+        {/* Sidebar Organization Strip */}
+        <div className="mx-3 mb-3 rounded-xl border-[1.5px] border-dashed border-[#1a1a1a]/30 bg-[#f6f5f2] p-3">
+          <p className="font-mono text-[9px] font-bold tracking-[0.16em] text-[#6b6b6b] uppercase">
+            UNIT AKTIF
+          </p>
+          <p className="mt-0.5 truncate text-xs font-bold text-[#1a1a1a]">
+            {activeUser.organization}
+          </p>
+          <p className="text-[11px] text-[#6b6b6b]">Sentra {activeUser.location}</p>
+        </div>
+
+        <div className="border-t-[1.5px] border-[#1a1a1a]/15 p-3">
           <button
             onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-stone-200 px-3 py-2 text-xs font-semibold text-stone-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+            className="btn-outline w-full py-2 text-xs"
           >
             <LogOut className="h-3.5 w-3.5" />
             Keluar Akun
@@ -251,22 +319,31 @@ export default function App() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur-sm">
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
-            <div className="flex items-center gap-2 md:hidden">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-900 text-xs font-black text-amber-400">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 border-b-[1.5px] border-[#1a1a1a] bg-white/95 backdrop-blur-sm">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6">
+            {/* Mobile Brand */}
+            <div className="flex items-center gap-2.5 md:hidden">
+              <div className="relative flex h-8 w-8 items-center justify-center rounded-lg border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] font-display text-xs font-bold text-white shadow-[2px_2px_0_#ff5b46]">
                 KE
               </div>
               <div className="leading-tight">
-                <span className="block text-sm font-extrabold text-stone-900">KriyaEkspor</span>
-                <span className="block text-[10px] text-stone-500">{activeUser.location}</span>
+                <span className="block font-display text-sm font-bold text-[#1a1a1a]">
+                  Kriya<span className="text-[#ff5b46]">Ekspor</span>
+                </span>
+                <span className="block font-mono text-[10px] text-[#6b6b6b]">
+                  {activeUser.location}
+                </span>
               </div>
             </div>
 
-            <div className="hidden items-center gap-2 md:flex">
-              <span className="text-sm font-bold text-stone-900">{activeNavLabel}</span>
-              <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
+            {/* Desktop Page Header */}
+            <div className="hidden items-center gap-2.5 md:flex">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5b46]" />
+              <span className="font-display text-base font-bold text-[#1a1a1a]">
+                {activeNavLabel}
+              </span>
+              <span className="rounded-full border border-[#1a1a1a]/25 bg-[#f6f5f2] px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#272727] uppercase">
                 {activeUser.location}
               </span>
             </div>
@@ -276,24 +353,24 @@ export default function App() {
                 onClick={handleSyncNow}
                 disabled={isSyncing}
                 title="Sinkronkan data dengan server"
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-3 py-1.5 text-[11px] font-bold transition ${
                   isOffline
-                    ? 'border-amber-300 bg-amber-50 text-amber-900'
-                    : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                    ? 'border-[#1a1a1a] bg-[#fff2ef] text-[#1a1a1a]'
+                    : 'border-[#1a1a1a] bg-white text-[#1a1a1a] hover:bg-[#1a1a1a] hover:text-white'
                 }`}
               >
                 {isSyncing ? (
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#ff5b46]" />
                 ) : isOffline ? (
-                  <WifiOff className="h-3.5 w-3.5 text-amber-700" />
+                  <WifiOff className="h-3.5 w-3.5 text-[#ff5b46]" />
                 ) : (
-                  <Wifi className="h-3.5 w-3.5 text-emerald-700" />
+                  <Wifi className="h-3.5 w-3.5 text-[#059669]" />
                 )}
                 <span className="hidden sm:inline">
                   {isSyncing ? 'Menyinkronkan...' : isOffline ? 'Offline' : 'Terhubung'}
                 </span>
                 {isOfflineFieldRole(activeUser.role) && pendingSyncCount > 0 && (
-                  <span className="rounded-full bg-amber-600 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                  <span className="rounded-full bg-[#ff5b46] px-1.5 py-0.2 font-mono text-[10px] font-bold text-white">
                     {pendingSyncCount}
                   </span>
                 )}
@@ -303,46 +380,48 @@ export default function App() {
               <div className="relative">
                 <button
                   onClick={() => setShowAccountMenu((v) => !v)}
-                  className="flex items-center gap-1.5 rounded-full border border-stone-300 bg-stone-50 py-1 pr-2.5 pl-1.5 text-left transition hover:border-emerald-500 hover:bg-white"
+                  className="flex items-center gap-2 rounded-full border-[1.5px] border-[#1a1a1a] bg-white py-1 pr-2.5 pl-1.5 text-left transition hover:shadow-[2px_2px_0_#1a1a1a]"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-900 text-[10px] font-bold text-white">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1a1a1a] font-mono text-[10px] font-bold text-white">
                     {activeUser.avatar_initials}
                   </span>
                   <div className="hidden leading-tight sm:block">
-                    <span className="block max-w-[120px] truncate text-[11px] font-bold text-stone-900">
+                    <span className="block max-w-[125px] truncate text-[11px] font-bold text-[#1a1a1a]">
                       {activeUser.name}
                     </span>
-                    <span className="block text-[9px] font-semibold text-emerald-800">
+                    <span className="block font-mono text-[9px] font-bold tracking-wide text-[#ff5b46] uppercase">
                       {ROLE_LABELS[activeUser.role]}
                     </span>
                   </div>
-                  <ChevronDown className="h-3.5 w-3.5 text-stone-500" />
+                  <ChevronDown className="h-3.5 w-3.5 text-[#1a1a1a]" />
                 </button>
 
                 {showAccountMenu && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setShowAccountMenu(false)} />
-                    <div className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl">
-                      <div className="space-y-1 border-b border-stone-100 p-3.5">
-                        <p className="text-xs font-bold text-stone-900">{activeUser.name}</p>
-                        <p className="text-[11px] text-stone-500">{activeUser.email}</p>
+                    <div className="sketch-card absolute right-0 z-50 mt-2 w-68 overflow-hidden">
+                      <div className="space-y-1.5 border-b-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] p-4">
+                        <p className="font-display text-sm font-bold text-[#1a1a1a]">
+                          {activeUser.name}
+                        </p>
+                        <p className="font-mono text-[11px] text-[#6b6b6b]">{activeUser.email}</p>
                         <span
-                          className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                          className={`inline-block rounded-full border-[1.5px] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                             ROLE_COLORS[activeUser.role]
                           }`}
                         >
                           {ROLE_LABELS[activeUser.role]}
                         </span>
-                        <p className="pt-1 text-[11px] text-stone-600">
+                        <p className="pt-1 text-[11px] font-medium text-[#272727]">
                           {activeUser.organization} · {activeUser.location}
                         </p>
                       </div>
-                      <div className="p-2">
+                      <div className="bg-white p-2.5">
                         <button
                           onClick={handleLogout}
-                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                          className="btn-outline w-full py-2 text-xs"
                         >
-                          <LogOut className="h-4 w-4" />
+                          <LogOut className="h-3.5 w-3.5" />
                           Keluar dari Akun
                         </button>
                       </div>
@@ -354,20 +433,21 @@ export default function App() {
           </div>
 
           {isOffline && (
-            <div className="flex items-center justify-center gap-2 bg-amber-500 px-3 py-1 text-[11px] font-semibold text-stone-950">
+            <div className="flex items-center justify-center gap-2 border-t border-[#1a1a1a] bg-[#ff5b46] px-3 py-1.5 text-[11px] font-bold text-white">
               <CloudOff className="h-3.5 w-3.5" />
               <span>
-                Mode Offline — Perubahan disimpan di perangkat ({pendingSyncCount} menunggu sinkronisasi)
+                Mode Offline — Perubahan disimpan di perangkat ({pendingSyncCount} menunggu
+                sinkronisasi)
               </span>
             </div>
           )}
 
           {!isOffline && isOfflineFieldRole(activeUser.role) && pendingSyncCount > 0 && (
-            <div className="flex items-center justify-center gap-2 bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white">
+            <div className="flex items-center justify-center gap-2 border-t border-[#1a1a1a] bg-[#1a1a1a] px-3 py-1.5 text-[11px] font-bold text-white">
               <span>{pendingSyncCount} perubahan lokal belum terkirim ke server</span>
               <button
                 onClick={handleSyncNow}
-                className="inline-flex items-center gap-1 rounded bg-white/20 px-2 py-0.5 font-bold hover:bg-white/30"
+                className="inline-flex items-center gap-1 rounded-full bg-[#ff5b46] px-2.5 py-0.5 text-[10px] font-bold text-white transition hover:bg-white hover:text-[#1a1a1a]"
               >
                 <RefreshCw className="h-3 w-3" /> Sinkronkan
               </button>
@@ -375,7 +455,7 @@ export default function App() {
           )}
         </header>
 
-        <main className="mx-auto w-full max-w-4xl flex-1 px-3 py-4 sm:px-5">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-5 sm:px-6 sm:py-6">
           {activeTab === 'home' && (
             <HomeView
               user={activeUser}
@@ -424,7 +504,7 @@ export default function App() {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed right-0 bottom-0 left-0 z-30 border-t border-stone-200 bg-white/95 backdrop-blur-sm md:hidden">
+      <nav className="safe-bottom fixed right-0 bottom-0 left-0 z-30 border-t-[1.5px] border-[#1a1a1a] bg-white md:hidden">
         <div
           className="grid"
           style={{ gridTemplateColumns: `repeat(${visibleNavItems.length}, minmax(0, 1fr))` }}
@@ -435,13 +515,15 @@ export default function App() {
               <button
                 key={id}
                 onClick={() => handleNavigate(id)}
-                className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold transition ${
-                  active ? 'text-emerald-900' : 'text-stone-500'
+                className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-bold transition ${
+                  active ? 'text-[#1a1a1a]' : 'text-[#6b6b6b]'
                 }`}
               >
                 <div
-                  className={`rounded-full px-3 py-1 transition ${
-                    active ? 'bg-emerald-100 text-emerald-900' : ''
+                  className={`rounded-full border-[1.5px] px-3 py-1 transition ${
+                    active
+                      ? 'border-[#1a1a1a] bg-[#ff5b46] text-white shadow-[1.5px_1.5px_0_#1a1a1a]'
+                      : 'border-transparent'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -454,9 +536,9 @@ export default function App() {
       </nav>
 
       {toast && (
-        <div className="fixed right-3 bottom-20 left-3 z-50 mx-auto max-w-md md:bottom-5">
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-700 bg-emerald-950 px-4 py-3 text-xs font-medium text-white shadow-xl">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-400" />
+        <div className="fixed right-3 bottom-22 left-3 z-50 mx-auto max-w-md md:bottom-5">
+          <div className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] px-4 py-3 text-xs font-semibold text-white shadow-[3px_3px_0_#ff5b46]">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#ff5b46]" />
             <span className="flex-1">{toast}</span>
           </div>
         </div>

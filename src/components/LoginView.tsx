@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Lock, Mail, Shield } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { loginWithCredentials } from '../services/authService';
 import type { UserAccount } from '../types';
 
@@ -29,84 +29,196 @@ export const LoginView: React.FC<Props> = ({ onLoggedIn }) => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-100 p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+    <div className="relative flex min-h-screen flex-col justify-between overflow-hidden bg-white text-[#1a1a1a]">
+      {/* Architectural vertical guide lines */}
+      <div className="editorial-grid-lines hidden md:block" aria-hidden="true">
+        <span className="gl-1" />
+        <span className="gl-2" />
+        <span className="gl-3" />
+        <span className="gl-4" />
+        <span className="gl-5" />
+      </div>
+
+      {/* Top coral accent bar */}
+      <div className="h-[3px] w-full bg-[#ff5b46]" />
+
+      {/* Top editorial bar */}
+      <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-5 pt-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-900 text-amber-400">
-            <Shield className="h-6 w-6" />
+          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] font-display text-sm font-bold text-white shadow-[2.5px_2.5px_0_#ff5b46]">
+            KE
+            <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-[#1a1a1a] bg-[#ff5b46]" />
           </div>
           <div>
-            <h1 className="text-lg font-extrabold text-stone-900">KriyaEkspor</h1>
-            <p className="text-xs text-stone-500">Masuk ke portal ekosistem ekspor</p>
+            <span className="block font-display text-sm font-bold tracking-tight text-[#1a1a1a]">
+              KriyaEkspor
+            </span>
+            <span className="block font-mono text-[10px] tracking-[0.16em] text-[#6b6b6b] uppercase">
+              INDONESIA · PWA
+            </span>
+          </div>
+        </div>
+        <span className="hidden rounded-full border-[1.5px] border-[#1a1a1a] bg-white px-3 py-1 font-mono text-[10px] font-bold tracking-wider uppercase sm:inline-block">
+          Jepara · Yogyakarta · Bali
+        </span>
+      </header>
+
+      {/* Main Split Editorial Layout */}
+      <main className="relative z-10 mx-auto grid w-full max-w-5xl flex-1 items-center gap-8 px-5 py-8 lg:grid-cols-12 lg:gap-12">
+        {/* Left Editorial Statement */}
+        <div className="space-y-5 lg:col-span-6">
+          <p className="editorial-kicker">PORTAL EKOSISTEM KERAJINAN &amp; FURNITUR EKSPOR</p>
+          <h1 className="font-display text-4xl leading-[1.06] font-bold tracking-tight text-[#1a1a1a] sm:text-5xl">
+            Karya lokal, standar{' '}
+            <span className="sketch-underline text-[#ff5b46]">ekspor</span>{' '}
+            terverifikasi.
+          </h1>
+          <p className="max-w-md text-sm leading-relaxed text-[#5a5a5a]">
+            Kelola pesanan produksi, legalitas bahan baku SVLK/VLK, hak cipta desain ber-watermark,
+            inspeksi QC, hingga konsolidasi kontainer — tetap lancar bekerja di bengkel meski tanpa
+            sinyal.
+          </p>
+
+          {/* Minimal hand-drawn sketchy studio craft motif */}
+          <div className="sketch-dot-bg hidden rounded-2xl border-[1.5px] border-dashed border-[#1a1a1a]/30 p-4 lg:flex lg:items-center lg:gap-4">
+            <svg
+              viewBox="0 0 120 72"
+              className="h-14 w-24 shrink-0"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              {/* Hand-drawn sketchy craft chair & blueprint lines */}
+              <path
+                d="M24 14 C23 28, 25 40, 24 58 M52 14 C53 28, 51 40, 52 58 M21 20 C34 18, 42 19, 55 20 M21 38 C34 36, 44 37, 56 38 M26 42 L20 62 M50 42 L56 62"
+                stroke="#1a1a1a"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M72 18 L106 18 L106 54 L72 54 Z"
+                stroke="#1a1a1a"
+                strokeWidth="1.8"
+                strokeDasharray="4 3"
+              />
+              <path
+                d="M77 45 L89 27 L101 45"
+                stroke="#ff5b46"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="89" cy="24" r="2.8" fill="#ff5b46" />
+            </svg>
+            <div className="space-y-1 text-xs">
+              <p className="font-display font-bold text-[#1a1a1a]">
+                Arsitektur Offline-First &amp; Isolasi Data 3-Tier
+              </p>
+              <p className="text-[11px] leading-relaxed text-[#6b6b6b]">
+                Privasi HPP perajin terjaga, hak cipta desainer terlindungi, otoritas verifikasi
+                tetap independen.
+              </p>
+            </div>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-800">
-              {error}
+        {/* Right Sketchy Login Card */}
+        <div className="lg:col-span-6">
+          <div className="sketch-card mx-auto w-full max-w-md overflow-hidden">
+            <div className="border-b-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] px-6 py-4 text-white">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-mono text-[10px] tracking-[0.18em] text-[#ff5b46] uppercase">
+                    AUTENTIKASI AKUN
+                  </p>
+                  <h2 className="mt-0.5 font-display text-lg font-bold">Masuk ke Portal</h2>
+                </div>
+                <span className="rounded-full border border-white/25 px-2.5 py-0.5 font-mono text-[10px] text-white/80">
+                  7 PERAN
+                </span>
+              </div>
             </div>
-          )}
 
-          <div>
-            <label htmlFor="login-email" className="block text-xs font-semibold text-stone-700">
-              Email Akun
-            </label>
-            <div className="relative mt-1">
-              <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400" />
-              <input
-                id="login-email"
-                type="email"
-                required
-                autoComplete="email"
-                placeholder="nama@kriyaekspor.id"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-stone-300 py-2.5 pr-3 pl-9 text-sm text-stone-900 focus:border-emerald-700 focus:outline-none"
-              />
-            </div>
-          </div>
+            <form onSubmit={handleSubmit} className="space-y-4 bg-white p-6">
+              {error && (
+                <div className="rounded-xl border-[1.5px] border-[#ff5b46] bg-[#fff2ef] px-3.5 py-2.5 text-xs font-semibold text-[#1a1a1a]">
+                  {error}
+                </div>
+              )}
 
-          <div>
-            <label htmlFor="login-password" className="block text-xs font-semibold text-stone-700">
-              Kata Sandi
-            </label>
-            <div className="relative mt-1">
-              <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400" />
-              <input
-                id="login-password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoComplete="current-password"
-                placeholder="Masukkan kata sandi"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-stone-300 py-2.5 pr-10 pl-9 text-sm text-stone-900 focus:border-emerald-700 focus:outline-none"
-              />
+              <div>
+                <label
+                  htmlFor="login-email"
+                  className="block font-mono text-[11px] font-bold tracking-wider text-[#1a1a1a] uppercase"
+                >
+                  Email Akun
+                </label>
+                <div className="relative mt-1.5">
+                  <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6b6b6b]" />
+                  <input
+                    id="login-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder="nama@kriyaekspor.id"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="sketch-input py-2.5 pr-3.5 pl-10 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="login-password"
+                  className="block font-mono text-[11px] font-bold tracking-wider text-[#1a1a1a] uppercase"
+                >
+                  Kata Sandi
+                </label>
+                <div className="relative mt-1.5">
+                  <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6b6b6b]" />
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    placeholder="Masukkan kata sandi"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="sketch-input py-2.5 pr-10 pl-10 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-lg p-1.5 text-[#6b6b6b] transition hover:text-[#ff5b46]"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
               <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-lg p-1 text-stone-400 hover:text-stone-700"
+                type="submit"
+                disabled={submitting}
+                className="btn-coral mt-2 w-full py-3 text-sm"
               >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                <span>{submitting ? 'Memverifikasi...' : 'Masuk Sekarang'}</span>
+                {!submitting && <ArrowRight className="h-4 w-4" />}
               </button>
-            </div>
+            </form>
           </div>
+        </div>
+      </main>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-xl bg-emerald-900 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-950 disabled:opacity-60"
-          >
-            {submitting ? 'Memverifikasi...' : 'Masuk'}
-          </button>
-        </form>
-
-        <p className="mt-5 text-center text-[11px] text-stone-400">
-          KriyaEkspor Indonesia · Jepara · Yogyakarta · Bali
-        </p>
-      </div>
+      {/* Editorial Footer */}
+      <footer className="relative z-10 border-t-[1.5px] border-[#1a1a1a]/15 bg-[#f6f5f2] px-5 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 font-mono text-[10px] tracking-wider text-[#6b6b6b] uppercase">
+          <span>KriyaEkspor Indonesia</span>
+          <span>Sentra Jepara · Yogyakarta · Bali</span>
+        </div>
+      </footer>
     </div>
   );
 };

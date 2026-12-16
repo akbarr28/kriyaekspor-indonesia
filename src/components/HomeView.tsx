@@ -73,26 +73,37 @@ export const HomeView: React.FC<Props> = ({
         )
       : null;
 
+  const firstName = user.name.split(' ')[0];
+
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-6">
+      {/* Dark Editorial Hero Band (echoing reference dark section with oversized watermark) */}
+      <section className="sketch-card-dark relative overflow-hidden p-5 sm:p-6">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-3 -bottom-6 font-display text-[110px] leading-none font-bold text-white/[0.05] select-none sm:text-[148px]"
+        >
+          KE
+        </span>
+        <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-stone-500">
+            <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#ff5b46] uppercase">
               {ROLE_LABELS[user.role]} · {user.organization}
             </p>
-            <h2 className="mt-0.5 text-lg font-bold text-stone-900">Halo, {user.name}</h2>
+            <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Halo, <span className="text-[#ff5b46]">{firstName}</span>.
+            </h2>
+            <p className="mt-1 text-xs text-white/70">{user.name}</p>
           </div>
-          <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700">
+          <span className="rounded-full border border-white/25 bg-white/10 px-3 py-1 font-mono text-[10px] font-bold tracking-wider text-white uppercase">
             Sentra {user.location}
           </span>
         </div>
 
         {isOfflineFieldRole(user.role) && (isOffline || pendingSyncCount > 0) && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+          <div className="relative z-10 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#ff5b46] bg-[#ff5b46]/15 px-3.5 py-2.5 text-xs text-white">
             <div className="flex items-center gap-2">
-              <CloudOff className="h-4 w-4 text-amber-700" />
+              <CloudOff className="h-4 w-4 text-[#ff5b46]" />
               <span>
                 {isOffline
                   ? `Bekerja offline — ${pendingSyncCount} transaksi menunggu sinkronisasi.`
@@ -102,250 +113,378 @@ export const HomeView: React.FC<Props> = ({
             {!isOffline && pendingSyncCount > 0 && (
               <button
                 onClick={onSyncNow}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-900"
+                className="btn-coral-on-dark px-3 py-1 text-[11px]"
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Sinkronkan
               </button>
             )}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Role-Specific Summary Cards (zero irrelevant metrics) */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {/* Role-Specific Editorial Summary Cards */}
+      <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
         {user.role === 'PERAJIN' && (
           <>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Pesanan Bengkel</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{orders.length}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Pesanan Bengkel
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">{orders.length}</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
                 {incomingRfqCount} penawaran · {readyQcCount} siap QC
               </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Batch Bahan</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{batches.length}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Batch Bahan
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">{batches.length}</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
                 {sahBatchCount} SAH · {partialBatchCount} bertahap
               </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Kapasitas Mingguan</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Kapasitas / Mgg
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">
                 {myWorkshop ? `${myWorkshop.used_capacity_units}/${myWorkshop.weekly_capacity_units}` : '-'}
               </p>
-              <p className="mt-0.5 text-[11px] text-stone-500">
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
                 {myWorkshop
-                  ? `Sisa ${Math.max(0, myWorkshop.weekly_capacity_units - myWorkshop.used_capacity_units)} unit/mgg`
+                  ? `Sisa ${Math.max(0, myWorkshop.weekly_capacity_units - myWorkshop.used_capacity_units)} unit`
                   : '-'}
               </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Rata-rata Margin</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-800">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Rata-rata Margin
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#ff5b46]">
                 {myAvgMargin !== null ? `${myAvgMargin}%` : '-'}
               </p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Catatan privat bengkel</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Catatan privat bengkel
+              </p>
             </div>
           </>
         )}
 
         {user.role === 'DESAINER' && (
           <>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Karya Desain Anda</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{myDesigns.length}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Karya Desain
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">{myDesigns.length}</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
                 {myDesigns.filter((d) => d.access_level === 'RESTRICTED').length} terbatas
               </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Permintaan Masuk</p>
-              <p className="mt-1 text-2xl font-bold text-amber-700">{pendingDesignRequests}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Menunggu persetujuan</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Permintaan Izin
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#ff5b46]">
+                {pendingDesignRequests}
+              </p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Menunggu persetujuan
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Izin Akses Aktif</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-800">{activeDesignGrants}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Ber-watermark aktif</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Izin Aktif
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#059669]">
+                {activeDesignGrants}
+              </p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Ber-watermark aktif
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Log Akses IP</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{auditLogs.length}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Riwayat akses karya Anda</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Log Akses IP
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">{auditLogs.length}</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Riwayat akses karya
+              </p>
             </div>
           </>
         )}
 
         {user.role === 'PEMASOK' && (
           <>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Total Batch Anda</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{batches.length}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">{sahBatchCount} sudah SAH</p>
-            </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Terverifikasi Bertahap</p>
-              <p className="mt-1 text-2xl font-bold text-amber-700">{partialBatchCount}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Masa pembinaan Dinas</p>
-            </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Status Pembinaan</p>
-              <p className="mt-1 text-sm font-bold text-stone-900">
-                {mySupplier?.coaching_status === 'LENGKAP' ? 'Dokumen Lengkap' : 'Pembinaan Dinas'}
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Total Batch
               </p>
-              <p className="mt-0.5 text-[11px] text-stone-500">
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">{batches.length}</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                {sahBatchCount} sudah SAH
+              </p>
+            </div>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Tahap Bertahap
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#ff5b46]">
+                {partialBatchCount}
+              </p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Masa pembinaan Dinas
+              </p>
+            </div>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Status Klinik
+              </p>
+              <p className="mt-2 font-display text-lg font-bold text-[#1a1a1a]">
+                {mySupplier?.coaching_status === 'LENGKAP' ? 'Lengkap' : 'Pembinaan'}
+              </p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
                 {mySupplier?.docs_missing.length ?? 0} dokumen tersisa
               </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Jadwal Klinik</p>
-              <p className="mt-1 text-sm font-bold text-emerald-800">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Jadwal Klinik
+              </p>
+              <p className="mt-2 font-mono text-base font-bold text-[#059669]">
                 {mySupplier?.next_clinic_date ?? '-'}
               </p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Pendampingan Dinas</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Pendampingan Dinas
+              </p>
             </div>
           </>
         )}
 
         {user.role === 'EKSPORTIR' && (
           <>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Pesanan Ekspor</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{orders.length}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">{incomingRfqCount} penawaran/negosiasi</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Pesanan Ekspor
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">{orders.length}</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                {incomingRfqCount} penawaran/negosiasi
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Lulus QC / Terkirim</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-800">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Lulus QC / Kirim
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#ff5b46]">
                 {orders.filter((o) => o.status === 'LULUS_QC' || o.status === 'TERKIRIM').length}
               </p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Siap / sudah ekspor</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Siap / sudah ekspor
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Bengkel Aktif</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Bengkel Aktif
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">
                 {workshops.filter((w) => w.is_active_30d).length}/{workshops.length}
               </p>
-              <p className="mt-0.5 text-[11px] text-stone-500">3 wilayah sentra</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                3 wilayah sentra
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Batch Legal (SAH)</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Batch Legal SAH
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#059669]">
                 {sahBatchCount}/{batches.length}
               </p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Terverifikasi LVLK</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Terverifikasi LVLK
+              </p>
             </div>
           </>
         )}
 
         {user.role === 'VERIFIER' && (
           <>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Antrean Verifikasi</p>
-              <p className="mt-1 text-2xl font-bold text-amber-700">{pendingVerifyCount}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Menunggu keputusan</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Antrean Tinjau
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#ff5b46]">
+                {pendingVerifyCount}
+              </p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Menunggu keputusan
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Batch Disahkan (SAH)</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-800">{sahBatchCount}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Dari {batches.length} total batch</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Batch SAH
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#059669]">{sahBatchCount}</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Dari {batches.length} total batch
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Verifikasi Bertahap</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{partialBatchCount}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Dalam pembinaan Dinas</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Tahap Bertahap
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">
+                {partialBatchCount}
+              </p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Dalam pembinaan Dinas
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Keputusan Tercatat</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{verifications.length}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Riwayat audit resmi</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Keputusan Resmi
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">
+                {verifications.length}
+              </p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Riwayat audit tercatat
+              </p>
             </div>
           </>
         )}
 
         {user.role === 'DINAS' && (
           <>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Pemasok Binaan</p>
-              <p className="mt-1 text-2xl font-bold text-amber-700">{coachingSuppliersCount}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Dari {suppliers.length} pemasok</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Pemasok Binaan
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#ff5b46]">
+                {coachingSuppliersCount}
+              </p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Dari {suppliers.length} pemasok
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Batch Bertahap</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{partialBatchCount}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Masa tenggang klinik</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Batch Bertahap
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">
+                {partialBatchCount}
+              </p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Masa tenggang klinik
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Batch SAH</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-800">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Batch SAH
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#059669]">
                 {sahBatchCount}/{batches.length}
               </p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Kepatuhan legalitas</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Kepatuhan legalitas
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Bengkel Aktif</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Bengkel Aktif
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">
                 {workshops.filter((w) => w.is_active_30d).length}/{workshops.length}
               </p>
-              <p className="mt-0.5 text-[11px] text-stone-500">3 wilayah sentra</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                3 wilayah sentra
+              </p>
             </div>
           </>
         )}
 
         {user.role === 'ADMIN' && (
           <>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Total Pesanan</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{orders.length}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">{readyQcCount} siap QC</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Total Pesanan
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">{orders.length}</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                {readyQcCount} siap QC
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Batch Bahan</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{batches.length}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">{sahBatchCount} SAH</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Batch Bahan
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">{batches.length}</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                {sahBatchCount} SAH
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Bengkel Aktif</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-800">
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Bengkel Aktif
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#ff5b46]">
                 {workshops.filter((w) => w.is_active_30d).length}/{workshops.length}
               </p>
-              <p className="mt-0.5 text-[11px] text-stone-500">3 wilayah sentra</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                3 wilayah sentra
+              </p>
             </div>
-            <div className="rounded-2xl border border-stone-200 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-stone-500">Log Audit</p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">{auditLogs.length}</p>
-              <p className="mt-0.5 text-[11px] text-stone-500">Aktivitas tercatat</p>
+            <div className="sketch-card p-4">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+                Log Audit
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-[#1a1a1a]">{auditLogs.length}</p>
+              <p className="mt-2 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                Aktivitas tercatat
+              </p>
             </div>
           </>
         )}
-      </div>
+      </section>
 
       {/* Role-Specific Quick Actions */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-4">
-        <h3 className="text-sm font-bold text-stone-900">Tindakan Cepat</h3>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="editorial-kicker">AKSES LANGSUNG</p>
+            <h3 className="font-display text-lg font-bold text-[#1a1a1a]">Tindakan Cepat</h3>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
           {user.role === 'PERAJIN' && (
             <>
               <button
                 onClick={() => onNavigate('orders', 'qc')}
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <ClipboardCheck className="h-4 w-4 text-emerald-700" />
-                  Isi Checklist Inspeksi QC ({readyQcCount} siap)
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#fff2ef] text-[#ff5b46]">
+                    <ClipboardCheck className="h-4 w-4" />
+                  </span>
+                  <span>Isi Checklist Inspeksi QC ({readyQcCount} siap)</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
               <button
                 onClick={() => onNavigate('more', 'margin')}
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <Lock className="h-4 w-4 text-emerald-700" />
-                  Catat HPP &amp; Margin Privat Bengkel
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] text-[#ff5b46]">
+                    <Lock className="h-4 w-4" />
+                  </span>
+                  <span>Catat HPP &amp; Margin Privat Bengkel</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
             </>
           )}
@@ -354,23 +493,27 @@ export const HomeView: React.FC<Props> = ({
             <>
               <button
                 onClick={() => onNavigate('designs')}
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <Palette className="h-4 w-4 text-emerald-700" />
-                  Kelola Katalog &amp; Permintaan Izin ({pendingDesignRequests})
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#fff2ef] text-[#ff5b46]">
+                    <Palette className="h-4 w-4" />
+                  </span>
+                  <span>Kelola Katalog &amp; Permintaan Izin ({pendingDesignRequests})</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
               <button
                 onClick={() => onNavigate('more', 'audit')}
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <FileCheck2 className="h-4 w-4 text-emerald-700" />
-                  Lihat Log Akses IP Karya Anda
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] text-[#ff5b46]">
+                    <FileCheck2 className="h-4 w-4" />
+                  </span>
+                  <span>Lihat Log Akses IP Karya Anda</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
             </>
           )}
@@ -379,23 +522,27 @@ export const HomeView: React.FC<Props> = ({
             <>
               <button
                 onClick={() => onNavigate('batches', 'list')}
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <FileCheck2 className="h-4 w-4 text-emerald-700" />
-                  Catat &amp; Kelola Batch Bahan Anda
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#fff2ef] text-[#ff5b46]">
+                    <FileCheck2 className="h-4 w-4" />
+                  </span>
+                  <span>Catat &amp; Kelola Batch Bahan Anda</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
               <button
                 onClick={() => onNavigate('batches', 'clinic')}
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <HeartHandshake className="h-4 w-4 text-emerald-700" />
-                  Lihat Status Pembinaan Klinik Dinas
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] text-[#ff5b46]">
+                    <HeartHandshake className="h-4 w-4" />
+                  </span>
+                  <span>Lihat Status Pembinaan Klinik Dinas</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
             </>
           )}
@@ -404,23 +551,27 @@ export const HomeView: React.FC<Props> = ({
             <>
               <button
                 onClick={() => onNavigate('batches', 'list')}
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <FileCheck2 className="h-4 w-4 text-emerald-700" />
-                  Tinjau Antrean Verifikasi ({pendingVerifyCount})
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#fff2ef] text-[#ff5b46]">
+                    <FileCheck2 className="h-4 w-4" />
+                  </span>
+                  <span>Tinjau Antrean Verifikasi ({pendingVerifyCount})</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
               <button
                 onClick={() => onNavigate('more', 'mov')}
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <BarChart3 className="h-4 w-4 text-emerald-700" />
-                  Dashboard Kepatuhan &amp; Adapter OpenAPI
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] text-[#ff5b46]">
+                    <BarChart3 className="h-4 w-4" />
+                  </span>
+                  <span>Dashboard Kepatuhan &amp; Adapter OpenAPI</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
             </>
           )}
@@ -429,23 +580,27 @@ export const HomeView: React.FC<Props> = ({
             <>
               <button
                 onClick={() => onNavigate('orders', 'list')}
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                  Pantau &amp; Buat Pesanan Ekspor (RFQ)
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#fff2ef] text-[#ff5b46]">
+                    <CheckCircle2 className="h-4 w-4" />
+                  </span>
+                  <span>Pantau &amp; Buat Pesanan Ekspor (RFQ)</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
               <button
                 onClick={() => onNavigate('designs')}
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <Palette className="h-4 w-4 text-emerald-700" />
-                  Jelajahi Katalog Desain
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] text-[#ff5b46]">
+                    <Palette className="h-4 w-4" />
+                  </span>
+                  <span>Jelajahi Katalog Desain</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
             </>
           )}
@@ -454,13 +609,15 @@ export const HomeView: React.FC<Props> = ({
             <>
               <button
                 onClick={() => onNavigate('more', 'mov')}
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <BarChart3 className="h-4 w-4 text-emerald-700" />
-                  Buka Dashboard Evaluasi MOV
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#fff2ef] text-[#ff5b46]">
+                    <BarChart3 className="h-4 w-4" />
+                  </span>
+                  <span>Buka Dashboard Evaluasi MOV</span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
               <button
                 onClick={() =>
@@ -469,82 +626,88 @@ export const HomeView: React.FC<Props> = ({
                     user.role === 'DINAS' ? 'clinic' : 'consolidation'
                   )
                 }
-                className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-left text-xs font-semibold text-stone-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                className="sketch-card-flat sketch-interactive group flex items-center justify-between p-4 text-left"
               >
-                <span className="flex items-center gap-2">
-                  <FileCheck2 className="h-4 w-4 text-emerald-700" />
-                  {user.role === 'DINAS'
-                    ? 'Kelola Klinik Dokumen Pemasok Kecil'
-                    : 'Konsolidasi Pengiriman Kontainer'}
+                <span className="flex items-center gap-3 text-xs font-bold text-[#1a1a1a]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] text-[#ff5b46]">
+                    <FileCheck2 className="h-4 w-4" />
+                  </span>
+                  <span>
+                    {user.role === 'DINAS'
+                      ? 'Kelola Klinik Dokumen Pemasok Kecil'
+                      : 'Konsolidasi Pengiriman Kontainer'}
+                  </span>
                 </span>
-                <ArrowRight className="h-4 w-4 text-stone-400" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#1a1a1a] transition-transform group-hover:translate-x-1 group-hover:text-[#ff5b46]" />
               </button>
             </>
           )}
         </div>
-      </div>
+      </section>
 
       {/* Role-Scoped Recent Activity */}
       {['PERAJIN', 'EKSPORTIR', 'ADMIN'].includes(user.role) && orders.length > 0 && (
-        <div className="rounded-2xl border border-stone-200 bg-white p-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-stone-900">Pesanan Terbaru</h3>
+        <section className="sketch-card-flat overflow-hidden">
+          <div className="flex items-center justify-between border-b-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] px-4 py-3">
+            <h3 className="font-display text-sm font-bold text-[#1a1a1a]">Pesanan Terbaru</h3>
             <button
               onClick={() => onNavigate('orders', 'list')}
-              className="text-xs font-semibold text-emerald-800 hover:underline"
+              className="btn-outline px-3 py-1 text-[11px]"
             >
               Lihat Semua
             </button>
           </div>
-          <div className="mt-3 divide-y divide-stone-100">
+          <div className="divide-y divide-dashed divide-[#1a1a1a]/20 px-4">
             {orders.slice(0, 4).map((o) => (
-              <div key={o.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
+              <div key={o.id} className="flex items-center justify-between gap-3 py-3 text-xs">
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-stone-900">
-                    {o.order_code} · {o.design_title}
+                  <p className="truncate font-bold text-[#1a1a1a]">
+                    <span className="font-mono text-[#ff5b46]">{o.order_code}</span> ·{' '}
+                    {o.design_title}
                   </p>
-                  <p className="truncate text-[11px] text-stone-500">
+                  <p className="mt-0.5 truncate text-[11px] text-[#6b6b6b]">
                     {o.primary_workshop_name} · {o.quantity} unit · Target {o.target_ship_date}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-stone-100 px-2.5 py-0.5 text-[10px] font-bold text-stone-700">
+                <span className="shrink-0 rounded-full border-[1.5px] border-[#1a1a1a] bg-white px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
                   {o.status.replace('_', ' ')}
                 </span>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       {['PEMASOK', 'VERIFIER', 'DINAS'].includes(user.role) && batches.length > 0 && (
-        <div className="rounded-2xl border border-stone-200 bg-white p-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-stone-900">Batch Bahan Terbaru</h3>
+        <section className="sketch-card-flat overflow-hidden">
+          <div className="flex items-center justify-between border-b-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] px-4 py-3">
+            <h3 className="font-display text-sm font-bold text-[#1a1a1a]">Batch Bahan Terbaru</h3>
             <button
               onClick={() => onNavigate('batches', 'list')}
-              className="text-xs font-semibold text-emerald-800 hover:underline"
+              className="btn-outline px-3 py-1 text-[11px]"
             >
               Lihat Semua
             </button>
           </div>
-          <div className="mt-3 divide-y divide-stone-100">
+          <div className="divide-y divide-dashed divide-[#1a1a1a]/20 px-4">
             {batches.slice(0, 4).map((b) => (
-              <div key={b.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
+              <div key={b.id} className="flex items-center justify-between gap-3 py-3 text-xs">
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-stone-900">
-                    {b.batch_code} · {b.material_type}
+                  <p className="truncate font-bold text-[#1a1a1a]">
+                    <span className="font-mono text-[#ff5b46]">{b.batch_code}</span> ·{' '}
+                    {b.material_type}
                   </p>
-                  <p className="truncate text-[11px] text-stone-500">
+                  <p className="mt-0.5 truncate text-[11px] text-[#6b6b6b]">
                     {b.supplier_name} → {b.workshop_name} ({b.location})
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-stone-100 px-2.5 py-0.5 text-[10px] font-bold text-stone-700">
+                <span className="shrink-0 rounded-full border-[1.5px] border-[#1a1a1a] bg-white px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
                   {b.verification_status.replace('_', ' ')}
                 </span>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
     </div>
   );

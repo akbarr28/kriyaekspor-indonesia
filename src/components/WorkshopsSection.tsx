@@ -54,10 +54,13 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
         w.specialty.toLowerCase().includes(q)
       );
     });
-    // Put owning artisan's workshop first
     if (user.role === 'PERAJIN' && user.workshop_id) {
       return [...list].sort((a, b) =>
-        a.id === user.workshop_id ? -1 : b.id === user.workshop_id ? 1 : a.name.localeCompare(b.name)
+        a.id === user.workshop_id
+          ? -1
+          : b.id === user.workshop_id
+          ? 1
+          : a.name.localeCompare(b.name)
       );
     }
     return [...list].sort((a, b) => a.name.localeCompare(b.name));
@@ -132,36 +135,45 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
   return (
     <div className="space-y-4">
       {/* Summary Strip */}
-      <div className="grid grid-cols-3 gap-2.5">
-        <div className="rounded-xl border border-stone-200 bg-white p-3">
-          <p className="text-[11px] text-stone-500">Bengkel Aktif</p>
-          <p className="mt-0.5 text-lg font-bold text-stone-900">
+      <div className="grid grid-cols-3 gap-3">
+        <div className="sketch-card p-3.5">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+            Bengkel Aktif
+          </p>
+          <p className="mt-1 font-display text-2xl font-bold text-[#1a1a1a]">
             {activeCount}/{filteredWorkshops.length}
           </p>
         </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-3">
-          <p className="text-[11px] text-stone-500">Total Kapasitas</p>
-          <p className="mt-0.5 text-lg font-bold text-stone-900">{totalWeeklyCap} unit/mgg</p>
+        <div className="sketch-card p-3.5">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+            Kapasitas / Mgg
+          </p>
+          <p className="mt-1 font-display text-2xl font-bold text-[#1a1a1a]">
+            {totalWeeklyCap} <span className="text-xs font-medium text-[#6b6b6b]">unit</span>
+          </p>
         </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-3">
-          <p className="text-[11px] text-stone-500">Sisa Slot Tersedia</p>
-          <p className="mt-0.5 text-lg font-bold text-emerald-800">
-            {Math.max(0, totalWeeklyCap - totalUsedCap)} unit/mgg
+        <div className="sketch-card p-3.5">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+            Sisa Slot
+          </p>
+          <p className="mt-1 font-display text-2xl font-bold text-[#ff5b46]">
+            {Math.max(0, totalWeeklyCap - totalUsedCap)}{' '}
+            <span className="text-xs font-medium text-[#6b6b6b]">unit</span>
           </p>
         </div>
       </div>
 
       {/* Filter, Search & Admin Add Button */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-stone-200 bg-white p-3">
+      <div className="sketch-card-flat flex flex-wrap items-center justify-between gap-2.5 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {(['ALL', ...LOCATIONS] as const).map((loc) => (
             <button
               key={loc}
               onClick={() => setLocFilter(loc)}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full border-[1.5px] px-3 py-1 text-xs font-bold transition ${
                 locFilter === loc
-                  ? 'bg-emerald-900 text-white'
-                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                  ? 'border-[#1a1a1a] bg-[#1a1a1a] text-white'
+                  : 'border-[#1a1a1a]/25 bg-white text-[#272727] hover:border-[#1a1a1a]'
               }`}
             >
               {loc === 'ALL' ? 'Semua Sentra' : loc}
@@ -170,14 +182,14 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
         </div>
 
         <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
-          <div className="relative flex-1 sm:w-52">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+          <div className="relative flex-1 sm:w-56">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6b6b6b]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari bengkel / keahlian..."
-              className="w-full rounded-lg border border-stone-300 py-1.5 pr-2.5 pl-8 text-xs focus:border-emerald-700 focus:outline-none"
+              className="sketch-input py-1.5 pr-3 pl-8 text-xs"
             />
           </div>
           {user.role === 'ADMIN' && (
@@ -186,7 +198,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                 setShowCreateForm((v) => !v);
                 setFormError(null);
               }}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-950"
+              className="btn-coral shrink-0 px-3.5 py-1.5 text-xs"
             >
               <Plus className="h-3.5 w-3.5" />
               Tambah Bengkel
@@ -196,47 +208,55 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
       </div>
 
       {formError && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+        <div className="rounded-xl border-[1.5px] border-[#ff5b46] bg-[#fff2ef] px-3.5 py-2.5 text-xs font-semibold text-[#1a1a1a]">
           {formError}
         </div>
       )}
 
       {/* Admin Create Workshop Form */}
       {showCreateForm && user.role === 'ADMIN' && (
-        <form
-          onSubmit={handleCreate}
-          className="space-y-3 rounded-2xl border border-emerald-300 bg-white p-4 shadow-xs"
-        >
-          <h3 className="text-sm font-bold text-stone-900">Daftarkan Bengkel Baru</h3>
+        <form onSubmit={handleCreate} className="sketch-card space-y-4 p-5">
+          <div>
+            <p className="editorial-kicker">REGISTRASI BENGKEL SENTRA</p>
+            <h3 className="font-display text-base font-bold text-[#1a1a1a]">
+              Daftarkan Bengkel Baru
+            </h3>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-stone-700">Nama Bengkel</label>
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                Nama Bengkel
+              </label>
               <input
                 required
                 value={newForm.name}
                 onChange={(e) => setNewForm({ ...newForm, name: e.target.value })}
                 placeholder="Contoh: Sanggar Jati Mulyo"
-                className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                className="sketch-input mt-1 px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700">Nama Pemilik</label>
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                Nama Pemilik
+              </label>
               <input
                 required
                 value={newForm.owner_name}
                 onChange={(e) => setNewForm({ ...newForm, owner_name: e.target.value })}
                 placeholder="Contoh: Pak Sutrisno"
-                className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                className="sketch-input mt-1 px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700">Wilayah Sentra</label>
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                Wilayah Sentra
+              </label>
               <select
                 value={newForm.location}
                 onChange={(e) =>
                   setNewForm({ ...newForm, location: e.target.value as PilotLocation })
                 }
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs"
+                className="sketch-input mt-1 px-3 py-2 text-xs"
               >
                 {LOCATIONS.map((loc) => (
                   <option key={loc} value={loc}>
@@ -246,7 +266,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
                 Kapasitas Mingguan (Unit)
               </label>
               <input
@@ -257,11 +277,11 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                 onChange={(e) =>
                   setNewForm({ ...newForm, weekly_capacity_units: Number(e.target.value) })
                 }
-                className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                className="sketch-input mt-1 px-3 py-2 text-xs"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-stone-700">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
                 Spesialisasi Produk &amp; Bahan
               </label>
               <input
@@ -269,7 +289,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                 value={newForm.specialty}
                 onChange={(e) => setNewForm({ ...newForm, specialty: e.target.value })}
                 placeholder="Contoh: Kursi & Meja Kayu Jati Solid"
-                className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                className="sketch-input mt-1 px-3 py-2 text-xs"
               />
             </div>
           </div>
@@ -277,15 +297,11 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
-              className="rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-semibold text-stone-700"
+              className="btn-outline px-4 py-2 text-xs"
             >
               Batal
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-emerald-900 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-950 disabled:opacity-60"
-            >
+            <button type="submit" disabled={saving} className="btn-coral px-5 py-2 text-xs">
               {saving ? 'Menyimpan...' : 'Simpan Bengkel'}
             </button>
           </div>
@@ -293,7 +309,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
       )}
 
       {/* Workshop Cards */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3.5 sm:grid-cols-2">
         {filteredWorkshops.map((w) => {
           const isMine = user.role === 'PERAJIN' && user.workshop_id === w.id;
           const editable = canEditWorkshop(user, w);
@@ -304,55 +320,55 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
               : 0;
           const activeOrderCount = orders.filter(
             (o) =>
-              o.primary_workshop_id === w.id &&
-              !['TERKIRIM', 'DITOLAK'].includes(o.status)
+              o.primary_workshop_id === w.id && !['TERKIRIM', 'DITOLAK'].includes(o.status)
           ).length;
 
           return (
             <div
               key={w.id}
-              className={`rounded-2xl border bg-white p-4 shadow-2xs ${
-                isMine ? 'border-emerald-400 ring-1 ring-emerald-200' : 'border-stone-200'
+              className={`rounded-[14px] border-[1.5px] border-[#1a1a1a] bg-white p-4 ${
+                isMine ? 'shadow-[4px_4px_0_#ff5b46]' : 'shadow-[3px_3px_0_#1a1a1a]'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {isMine && (
-                      <span className="rounded-md bg-emerald-900 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span className="rounded-full border border-[#1a1a1a] bg-[#ff5b46] px-2.5 py-0.5 font-mono text-[10px] font-bold text-white uppercase">
                         Bengkel Anda
                       </span>
                     )}
-                    <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-700">
+                    <span className="rounded-full border border-[#1a1a1a]/30 bg-[#f6f5f2] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
                       {w.location}
                     </span>
                     <span
-                      className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                      className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
                         w.is_active_30d
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-stone-200 text-stone-600'
+                          ? 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
+                          : 'border-[#1a1a1a]/30 bg-[#f6f5f2] text-[#6b6b6b]'
                       }`}
                     >
                       {w.is_active_30d ? 'Aktif' : 'Non-Aktif'}
                     </span>
                     {w.sync_status === 'PENDING' && (
-                      <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-                        <CloudOff className="h-2.5 w-2.5" /> Offline
+                      <span className="inline-flex items-center gap-0.5 rounded-full border border-[#1a1a1a] bg-[#fff2ef] px-2 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a]">
+                        <CloudOff className="h-2.5 w-2.5 text-[#ff5b46]" /> Offline
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-900">
-                    <Building2 className="h-4 w-4 text-emerald-800" />
+                  <h3 className="mt-2 flex items-center gap-1.5 font-display text-base font-bold text-[#1a1a1a]">
+                    <Building2 className="h-4 w-4 text-[#ff5b46]" />
                     {w.name}
                   </h3>
-                  <p className="text-xs text-stone-500">
-                    Pemilik: {w.owner_name} · {w.specialty}
+                  <p className="text-xs text-[#5a5a5a]">
+                    Pemilik: <strong className="text-[#1a1a1a]">{w.owner_name}</strong> ·{' '}
+                    {w.specialty}
                   </p>
                 </div>
                 {editable && !isEditing && (
                   <button
                     onClick={() => startEdit(w)}
-                    className="rounded-lg border border-stone-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-50"
+                    className="btn-outline shrink-0 px-3 py-1 text-[11px]"
                   >
                     Ubah Profil
                   </button>
@@ -360,68 +376,70 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
               </div>
 
               {!isEditing ? (
-                <div className="mt-3">
+                <div className="mt-3.5 border-t border-dashed border-[#1a1a1a]/20 pt-3">
                   <div className="flex justify-between text-xs">
-                    <span className="text-stone-600">Utilisasi Mingguan</span>
-                    <span className="font-bold text-stone-900">
-                      {w.used_capacity_units} / {w.weekly_capacity_units} unit ({utilPct}%)
+                    <span className="text-[#5a5a5a]">Utilisasi Mingguan</span>
+                    <span className="font-mono font-bold text-[#1a1a1a]">
+                      {w.used_capacity_units}/{w.weekly_capacity_units} unit ({utilPct}%)
                     </span>
                   </div>
-                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-stone-100">
+                  <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full border border-[#1a1a1a] bg-[#f6f5f2]">
                     <div
-                      className={`h-full rounded-full ${
+                      className={`h-full transition-all ${
                         utilPct >= 90
-                          ? 'bg-rose-500'
+                          ? 'bg-[#ff5b46]'
                           : utilPct >= 75
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-600'
+                          ? 'bg-[#d97706]'
+                          : 'bg-[#1a1a1a]'
                       }`}
                       style={{ width: `${Math.min(100, utilPct)}%` }}
                     />
                   </div>
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-stone-500">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#5a5a5a]">
                     <span>
                       Sisa slot:{' '}
-                      <strong className="text-stone-800">
+                      <strong className="font-mono text-[#1a1a1a]">
                         {Math.max(0, w.weekly_capacity_units - w.used_capacity_units)} unit/mgg
                       </strong>
                     </span>
-                    <span>{activeOrderCount} pesanan berjalan</span>
+                    <span className="font-mono">{activeOrderCount} pesanan berjalan</span>
                   </div>
                 </div>
               ) : (
-                <div className="mt-3 space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
+                <div className="sketch-card-paper mt-3 space-y-2.5 p-3">
                   <div className="grid gap-2 sm:grid-cols-2">
                     <div>
-                      <label className="text-[11px] font-semibold text-stone-700">
+                      <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
                         Nama Bengkel
                       </label>
                       <input
                         value={editForm.name}
                         onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                        className="mt-0.5 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="sketch-input mt-0.5 px-2.5 py-1.5 text-xs"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold text-stone-700">Pemilik</label>
+                      <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
+                        Pemilik
+                      </label>
                       <input
                         value={editForm.owner_name}
                         onChange={(e) => setEditForm({ ...editForm, owner_name: e.target.value })}
-                        className="mt-0.5 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="sketch-input mt-0.5 px-2.5 py-1.5 text-xs"
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="text-[11px] font-semibold text-stone-700">
+                      <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
                         Spesialisasi
                       </label>
                       <input
                         value={editForm.specialty}
                         onChange={(e) => setEditForm({ ...editForm, specialty: e.target.value })}
-                        className="mt-0.5 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="sketch-input mt-0.5 px-2.5 py-1.5 text-xs"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold text-stone-700">
+                      <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
                         Kapasitas/Minggu
                       </label>
                       <input
@@ -434,11 +452,11 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                             weekly_capacity_units: Number(e.target.value),
                           })
                         }
-                        className="mt-0.5 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="sketch-input mt-0.5 px-2.5 py-1.5 text-xs"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold text-stone-700">
+                      <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
                         Terpakai (Unit)
                       </label>
                       <input
@@ -451,18 +469,18 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                             used_capacity_units: Number(e.target.value),
                           })
                         }
-                        className="mt-0.5 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="sketch-input mt-0.5 px-2.5 py-1.5 text-xs"
                       />
                     </div>
                   </div>
-                  <label className="flex items-center gap-2 text-xs text-stone-700">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-[#1a1a1a]">
                     <input
                       type="checkbox"
                       checked={editForm.is_active_30d}
                       onChange={(e) =>
                         setEditForm({ ...editForm, is_active_30d: e.target.checked })
                       }
-                      className="h-4 w-4 rounded accent-emerald-700"
+                      className="h-4 w-4 accent-[#ff5b46]"
                     />
                     Status Bengkel Aktif
                   </label>
@@ -473,7 +491,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                         setEditingId(null);
                         setEditForm(null);
                       }}
-                      className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700"
+                      className="btn-outline px-3 py-1.5 text-xs"
                     >
                       Batal
                     </button>
@@ -481,7 +499,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                       type="button"
                       disabled={saving}
                       onClick={() => handleSaveEdit(w)}
-                      className="rounded-lg bg-emerald-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-950 disabled:opacity-60"
+                      className="btn-coral px-4 py-1.5 text-xs"
                     >
                       {saving ? 'Menyimpan...' : 'Simpan'}
                     </button>
