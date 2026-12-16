@@ -22,6 +22,7 @@ import {
   canSubmitQc,
   formatRupiah,
 } from '../services/rbacService';
+import { addOrderSpecRevision, createOrderRecord } from '../services/orderService';
 import { enqueueOfflineMutation, recordAuditLog } from '../services/syncService';
 import type { Order, OrderStatus, PilotLocation, UserAccount } from '../types';
 
@@ -70,15 +71,22 @@ export const OrdersAndQcView: React.FC<Props> = ({
   const [revisionOrderId, setRevisionOrderId] = useState<string | null>(null);
   const [revisionNote, setRevisionNote] = useState('');
 
-  // New Order form state
-  const [buyerName, setBuyerName] = useState('Scandi Craft AB');
-  const [buyerCountry, setBuyerCountry] = useState('Swedia');
-  const [isNewBuyer, setIsNewBuyer] = useState(true);
+  // New Order (RFQ) form state
+  const [buyerName, setBuyerName] = useState('');
+  const [buyerCountry, setBuyerCountry] = useState('');
+  const [isNewBuyer, setIsNewBuyer] = useState(false);
   const [designId, setDesignId] = useState('dsn-001');
   const [workshopId, setWorkshopId] = useState('ws-jepara-1');
   const [batchId, setBatchId] = useState('bch-001');
-  const [quantity, setQuantity] = useState(18);
-  const [agreedPrice, setAgreedPrice] = useState(31500000);
+  const [quantity, setQuantity] = useState(10);
+  const [agreedPrice, setAgreedPrice] = useState(15000000);
+  const [dryingDays, setDryingDays] = useState(12);
+  const [targetShipDate, setTargetShipDate] = useState(() => {
+    const d = new Date(Date.now() + 30 * 86400000);
+    return d.toISOString().slice(0, 10);
+  });
+  const [initialSpecNotes, setInitialSpecNotes] = useState('');
+  const [submittingOrder, setSubmittingOrder] = useState(false);
 
   // QC Checklist form state
   const [qcOrderId, setQcOrderId] = useState<string>('ord-004');
@@ -147,42 +155,18 @@ export const OrdersAndQcView: React.FC<Props> = ({
 
   const handleAddSpecRevision = async (order: Order) => {
     if (!revisionNote.trim()) return;
-    const nextVer = order.spec_version + 1;
-    const now = new Date().toISOString();
-    const updatedRevs = [
-      ...order.spec_revisions,
-      {
-        version_no: nextVer,
-        change_summary: revisionNote.trim(),
-        changed_by: `${user.name} (${user.role})`,
-        artisan_approved: false,
-        created_at: now,
-      },
-    ];
-    const syncStatus = await enqueueOfflineMutation({
-      entity: 'orders',
-      entity_id: order.id,
-      operation: 'UPDATE',
-      summary: `Revisi spesifikasi ${order.order_code} ke v${nextVer}`,
-      payload: { spec_version: nextVer, spec_revisions: updatedRevs },
-      isOffline,
-    });
-    await db.orders.update(order.id, {
-      spec_version: nextVer,
-      spec_revisions: updatedRevs,
-      sync_status: syncStatus,
-      updated_at: now,
-    });
-    await recordAuditLog({
-      user,
-      action: 'UPDATE_SPEC',
-      target_entity: 'orders',
-      target_id: order.order_code,
-      summary: `Menerbitkan spesifikasi v${nextVer} untuk ${order.order_code}: ${revisionNote.trim()}`,
-    });
-    setRevisionOrderId(null);
-    setRevisionNote('');
-    onNotify(`Spesifikasi ${order.order_code} diperbarui ke v${nextVer} (menunggu persetujuan perajin).`);
+    try {
+      const res = await addOrderSpecRevision(order, revisionNote.trim(), user, isOffline);
+      setRevisionOrderId(null);
+      setRevisionNote('');
+      onNotify(
+        res.synced
+          ? `Spesifikasi ${order.order_code} diperbarui ke v${res.item.spec_version} (menunggu persetujuan perajin).`
+          : `Revisi v${res.item.spec_version} disimpan lokal (menunggu sinkronisasi).`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal menerbitkan revisi spesifikasi.');
+    }
   };
 
   const handleApproveSpec = async (order: Order) => {
@@ -213,75 +197,39 @@ export const OrdersAndQcView: React.FC<Props> = ({
 
   const handleCreateOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ws = workshops.find((w) => w.id === workshopId);
-    const dsn = designs.find((d) => d.id === designId);
-    const bch = batches.find((b) => b.id === batchId);
-    if (!ws || !dsn || !bch) return;
-
-    const id = generateUuid();
-    const orderCode = `ORD-2026-0${orders.length + 1}`.replace('010', '10');
-    const now = new Date().toISOString();
-    const newOrder: Order = {
-      id,
-      order_code: orderCode,
-      exporter_id: user.id,
-      exporter_name: user.organization,
-      buyer_name: buyerName,
-      buyer_country: buyerCountry,
-      is_new_buyer_12m: isNewBuyer,
-      design_id: dsn.id,
-      design_title: dsn.title,
-      primary_workshop_id: ws.id,
-      primary_workshop_name: ws.name,
-      location: ws.location,
-      batch_id: bch.id,
-      batch_code: bch.batch_code,
-      quantity,
-      spec_version: 1,
-      spec_revisions: [
+    setSubmittingOrder(true);
+    try {
+      const res = await createOrderRecord(
         {
-          version_no: 1,
-          change_summary: `Pesanan awal ${quantity} unit (${dsn.title}) menggunakan batch ${bch.batch_code}.`,
-          changed_by: `${user.name} (${user.role})`,
-          artisan_approved: true,
-          created_at: now,
+          buyer_name: buyerName,
+          buyer_country: buyerCountry,
+          is_new_buyer_12m: isNewBuyer,
+          design_id: designId,
+          primary_workshop_id: workshopId,
+          batch_id: batchId,
+          quantity,
+          agreed_price_total: agreedPrice,
+          drying_days_required: dryingDays,
+          target_ship_date: targetShipDate,
+          initial_spec_notes: initialSpecNotes,
         },
-      ],
-      agreed_price_total: agreedPrice,
-      status: 'DITERIMA',
-      drying_days_required: 12,
-      lead_time_days: 29,
-      ordered_at: now.slice(0, 10),
-      target_ship_date: '2027-01-16',
-      sync_status: isOffline ? 'PENDING' : 'SYNCED',
-      updated_at: now,
-    };
-
-    const syncStatus = await enqueueOfflineMutation({
-      entity: 'orders',
-      entity_id: id,
-      operation: 'CREATE',
-      summary: `Pesanan baru ${orderCode} (${quantity} unit, ${ws.name})`,
-      payload: newOrder,
-      isOffline,
-    });
-    newOrder.sync_status = syncStatus;
-    await db.orders.add(newOrder);
-    await db.workshops.update(ws.id, {
-      used_capacity_units: Math.min(ws.weekly_capacity_units, ws.used_capacity_units + quantity),
-      has_new_buyer_12m: ws.has_new_buyer_12m || isNewBuyer,
-      is_active_30d: true,
-      updated_at: now,
-    });
-    await recordAuditLog({
-      user,
-      action: 'CREATE_ORDER',
-      target_entity: 'orders',
-      target_id: orderCode,
-      summary: `Membuat pesanan ekspor ${orderCode} (${buyerName}, ${quantity} unit).`,
-    });
-    setShowNewOrderForm(false);
-    onNotify(`Pesanan ${orderCode} berhasil dibuat dan kuota kapasitas bengkel terupdate.`);
+        user,
+        isOffline
+      );
+      setShowNewOrderForm(false);
+      setBuyerName('');
+      setBuyerCountry('');
+      setInitialSpecNotes('');
+      onNotify(
+        res.synced
+          ? `RFQ ${res.item.order_code} terkirim ke ${res.item.primary_workshop_name} (menunggu konfirmasi perajin).`
+          : `RFQ ${res.item.order_code} disimpan lokal (menunggu sinkronisasi).`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal membuat pesanan baru.');
+    } finally {
+      setSubmittingOrder(false);
+    }
   };
 
   const handleSubmitQc = async (e: React.FormEvent) => {
@@ -497,13 +445,14 @@ export const OrdersAndQcView: React.FC<Props> = ({
               onSubmit={handleCreateOrder}
               className="space-y-3 rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm"
             >
-              <h3 className="text-sm font-bold text-stone-900">Buat Pesanan Ekspor Baru (FR-03)</h3>
+              <h3 className="text-sm font-bold text-stone-900">Buat Permintaan Penawaran (RFQ) &amp; Pesanan Baru</h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs">
                   <span className="font-medium text-stone-700">Nama Pembeli Luar Negeri</span>
                   <input
                     value={buyerName}
                     onChange={(e) => setBuyerName(e.target.value)}
+                    placeholder="Contoh: Nordic Living GmbH"
                     className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
                     required
                   />
@@ -513,6 +462,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   <input
                     value={buyerCountry}
                     onChange={(e) => setBuyerCountry(e.target.value)}
+                    placeholder="Contoh: Jerman"
                     className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
                     required
                   />
@@ -540,7 +490,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   >
                     {workshops.map((w) => (
                       <option key={w.id} value={w.id}>
-                        {w.name} ({w.location} — Sisa {w.weekly_capacity_units - w.used_capacity_units} unit)
+                        {w.name} ({w.location} — Sisa {Math.max(0, w.weekly_capacity_units - w.used_capacity_units)} unit)
                       </option>
                     ))}
                   </select>
@@ -552,11 +502,13 @@ export const OrdersAndQcView: React.FC<Props> = ({
                     onChange={(e) => setBatchId(e.target.value)}
                     className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
                   >
-                    {batches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.batch_code} ({b.verification_status})
-                      </option>
-                    ))}
+                    {batches
+                      .filter((b) => b.verification_status !== 'DITOLAK')
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.batch_code} — {b.material_type} ({b.verification_status})
+                        </option>
+                      ))}
                   </select>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -568,20 +520,52 @@ export const OrdersAndQcView: React.FC<Props> = ({
                       value={quantity}
                       onChange={(e) => setQuantity(Number(e.target.value))}
                       className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                      required
                     />
                   </label>
                   <label className="block text-xs">
-                    <span className="font-medium text-stone-700">Nilai Kesepakatan (Rp)</span>
+                    <span className="font-medium text-stone-700">Penawaran Harga (Rp)</span>
                     <input
                       type="number"
-                      min={1000000}
-                      step={500000}
+                      min={100000}
+                      step={100000}
                       value={agreedPrice}
                       onChange={(e) => setAgreedPrice(Number(e.target.value))}
                       className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                      required
                     />
                   </label>
                 </div>
+                <label className="block text-xs">
+                  <span className="font-medium text-stone-700">Target Tanggal Kirim</span>
+                  <input
+                    type="date"
+                    value={targetShipDate}
+                    onChange={(e) => setTargetShipDate(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                    required
+                  />
+                </label>
+                <label className="block text-xs">
+                  <span className="font-medium text-stone-700">Estimasi Pengeringan (hari)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={dryingDays}
+                    onChange={(e) => setDryingDays(Number(e.target.value))}
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="block text-xs sm:col-span-2">
+                  <span className="font-medium text-stone-700">Catatan Spesifikasi Awal (v1)</span>
+                  <input
+                    value={initialSpecNotes}
+                    onChange={(e) => setInitialSpecNotes(e.target.value)}
+                    placeholder="Contoh: Finishing matte oil VOC rendah, kemasan karton ekspor..."
+                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                  />
+                </label>
               </div>
               <label className="flex items-center gap-2 text-xs text-stone-700">
                 <input
@@ -589,7 +573,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   checked={isNewBuyer}
                   onChange={(e) => setIsNewBuyer(e.target.checked)}
                 />
-                Pembeli baru (belum bertransaksi 12 bulan terakhir — indikator MOV Customer)
+                Pembeli baru dalam 12 bulan terakhir
               </label>
               <div className="flex justify-end gap-2">
                 <button
@@ -601,9 +585,10 @@ export const OrdersAndQcView: React.FC<Props> = ({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                  disabled={submittingOrder}
+                  className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
                 >
-                  Simpan Pesanan
+                  {submittingOrder ? 'Mengirim...' : 'Kirim Penawaran (RFQ)'}
                 </button>
               </div>
             </form>
