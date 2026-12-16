@@ -26,7 +26,7 @@ function drawDiagonalWatermark(
   ctx.save();
   ctx.translate(w / 2, h / 2);
   ctx.rotate(-Math.PI / 7);
-  ctx.fillStyle = 'rgba(255, 91, 70, 0.28)';
+  ctx.fillStyle = 'rgba(205, 173, 133, 0.34)';
   ctx.font = 'bold 18px sans-serif';
   ctx.textAlign = 'center';
   const wmText = `KRIYAEKSPOR • ${user.name.toUpperCase()} (${user.role}) • ${watermarkCode} • ${timestamp}`;
@@ -35,9 +35,9 @@ function drawDiagonalWatermark(
   }
   ctx.restore();
 
-  ctx.fillStyle = 'rgba(26, 26, 26, 0.92)';
+  ctx.fillStyle = 'rgba(69, 68, 54, 0.94)';
   ctx.fillRect(0, h - 34, w, 34);
-  ctx.fillStyle = '#ff5b46';
+  ctx.fillStyle = '#C47457';
   ctx.font = 'bold 11px monospace';
   ctx.textAlign = 'left';
   ctx.fillText(
@@ -70,7 +70,7 @@ export const WatermarkBlueprintCanvas: React.FC<Props> = ({
     let cancelled = false;
 
     const renderFallbackSchematic = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
-      ctx.fillStyle = '#141414';
+      ctx.fillStyle = '#4E4D3D';
       ctx.fillRect(0, 0, w, h);
 
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
@@ -88,15 +88,15 @@ export const WatermarkBlueprintCanvas: React.FC<Props> = ({
         ctx.stroke();
       }
 
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = '#F9F4EA';
       ctx.lineWidth = 2;
       ctx.strokeRect(16, 16, w - 32, h - 56);
 
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#F9F4EA';
       ctx.font = 'bold 15px monospace';
       ctx.fillText(`BLUEPRINT TEKNIS — ${design.title.toUpperCase()}`, 32, 46);
       ctx.font = '12px monospace';
-      ctx.fillStyle = '#ff5b46';
+      ctx.fillStyle = '#C47457';
       ctx.fillText(
         `FILE: ${design.blueprint_specs.cad_filename} | DIMENSI: ${design.dimensions_public} | TOLERANSI: ±${design.blueprint_specs.tolerance_mm}mm`,
         32,
@@ -104,7 +104,7 @@ export const WatermarkBlueprintCanvas: React.FC<Props> = ({
       );
 
       // Left technical diagram
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = '#F9F4EA';
       ctx.lineWidth = 2;
       if (design.category === 'Kursi Jati') {
         ctx.beginPath();
@@ -133,13 +133,13 @@ export const WatermarkBlueprintCanvas: React.FC<Props> = ({
       }
 
       // Right specifications box
-      ctx.fillStyle = 'rgba(26, 26, 26, 0.85)';
+      ctx.fillStyle = 'rgba(69, 68, 54, 0.88)';
       ctx.fillRect(355, 95, 330, 275);
-      ctx.strokeStyle = '#ff5b46';
+      ctx.strokeStyle = '#C47457';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(355, 95, 330, 275);
 
-      ctx.fillStyle = '#ff5b46';
+      ctx.fillStyle = '#C47457';
       ctx.font = 'bold 12px monospace';
       ctx.fillText('SPESIFIKASI TEKNIS PENUH', 370, 120);
 
@@ -155,7 +155,7 @@ export const WatermarkBlueprintCanvas: React.FC<Props> = ({
         `            ${design.blueprint_specs.secret_notes.slice(34, 68)}`,
       ];
 
-      ctx.fillStyle = '#f5f5f5';
+      ctx.fillStyle = '#F9F4EA';
       ctx.font = '11px monospace';
       specLines.forEach((line, idx) => {
         ctx.fillText(line, 370, 148 + idx * 22);
@@ -183,7 +183,7 @@ export const WatermarkBlueprintCanvas: React.FC<Props> = ({
             const img = new Image();
             img.onload = () => {
               if (cancelled) return;
-              ctx.fillStyle = '#141414';
+              ctx.fillStyle = '#4E4D3D';
               ctx.fillRect(0, 0, w, h);
               const scale = Math.min(w / img.width, (h - 34) / img.height);
               const drawW = img.width * scale;
@@ -233,65 +233,65 @@ export const WatermarkBlueprintCanvas: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#454436]/65 p-3 backdrop-blur-xs">
       <div className="sketch-card flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden">
-        <div className="flex items-center justify-between border-b-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] px-4 py-3.5 text-white">
+        <div className="flex items-center justify-between border-b-[1.5px] border-[#605F4B] bg-[#605F4B] px-4 py-3.5 text-[#F9F4EA]">
           <div className="flex items-center gap-2.5">
-            <ShieldCheck className="h-5 w-5 text-[#ff5b46]" />
+            <ShieldCheck className="h-5 w-5 text-[#C47457]" />
             <div>
               <h3 className="font-display text-sm font-bold">
                 {design.title} {hasRealImage ? '· Berkas Blueprint Asli' : '· Lembar Teknis'}
               </h3>
-              <p className="font-mono text-[11px] text-white/70">
-                Kode Izin: <span className="text-[#ff5b46]">{watermarkCode}</span> · Watermark:{' '}
+              <p className="font-mono text-[11px] text-[#F9F4EA]/70">
+                Kode Izin: <span className="text-[#C47457]">{watermarkCode}</span> · Watermark:{' '}
                 {user.name}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="rounded-full border border-white/25 p-1.5 text-white transition hover:border-[#ff5b46] hover:bg-[#ff5b46]"
+            className="rounded-full border border-[#CDAD85]/25 p-1.5 text-[#F9F4EA] transition hover:border-[#C47457] hover:bg-[#C47457]"
             aria-label="Tutup"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto bg-white p-4">
-          <div className="overflow-hidden rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#141414]">
+        <div className="flex-1 space-y-4 overflow-y-auto bg-[#FFFDF9] p-4">
+          <div className="overflow-hidden rounded-xl border-[1.5px] border-[#605F4B] bg-[#4E4D3D]">
             <canvas ref={canvasRef} className="block h-auto w-full" />
           </div>
 
           <div className="sketch-card-paper grid gap-2 p-3.5 text-xs sm:grid-cols-2">
             <div>
-              <span className="text-[#6b6b6b]">Mutu Bahan:</span>{' '}
-              <strong className="text-[#1a1a1a]">{design.blueprint_specs.wood_grade}</strong>
+              <span className="text-[#7B7865]">Mutu Bahan:</span>{' '}
+              <strong className="text-[#454436]">{design.blueprint_specs.wood_grade}</strong>
             </div>
             <div>
-              <span className="text-[#6b6b6b]">Batas Kadar Air:</span>{' '}
-              <strong className="text-[#1a1a1a]">
+              <span className="text-[#7B7865]">Batas Kadar Air:</span>{' '}
+              <strong className="text-[#454436]">
                 Maks. {design.blueprint_specs.moisture_max_pct}%
               </strong>
             </div>
             <div>
-              <span className="text-[#6b6b6b]">Sambungan:</span>{' '}
-              <strong className="text-[#1a1a1a]">{design.blueprint_specs.joinery_detail}</strong>
+              <span className="text-[#7B7865]">Sambungan:</span>{' '}
+              <strong className="text-[#454436]">{design.blueprint_specs.joinery_detail}</strong>
             </div>
             <div>
-              <span className="text-[#6b6b6b]">Finishing:</span>{' '}
-              <strong className="text-[#1a1a1a]">{design.blueprint_specs.finish_coat}</strong>
+              <span className="text-[#7B7865]">Finishing:</span>{' '}
+              <strong className="text-[#454436]">{design.blueprint_specs.finish_coat}</strong>
             </div>
             {design.blueprint_specs.secret_notes && (
               <div className="sm:col-span-2">
-                <span className="text-[#6b6b6b]">Catatan Produksi:</span>{' '}
-                <strong className="text-[#1a1a1a]">{design.blueprint_specs.secret_notes}</strong>
+                <span className="text-[#7B7865]">Catatan Produksi:</span>{' '}
+                <strong className="text-[#454436]">{design.blueprint_specs.secret_notes}</strong>
               </div>
             )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <p className="text-xs text-[#5a5a5a]">
-              Identitas <strong className="text-[#1a1a1a]">{user.name}</strong> ({user.role})
+            <p className="text-xs text-[#605F4B]">
+              Identitas <strong className="text-[#454436]">{user.name}</strong> ({user.role})
               disematkan pada pratinjau &amp; unduhan ini.
             </p>
             <div className="flex flex-wrap gap-2">

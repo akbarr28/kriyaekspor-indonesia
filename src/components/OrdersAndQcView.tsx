@@ -55,17 +55,17 @@ const ORDER_STATUS_NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
 };
 
 const STATUS_BADGE: Record<OrderStatus, string> = {
-  PENAWARAN: 'bg-[#f6f5f2] text-[#1a1a1a] border-[#1a1a1a]',
-  NEGOSIASI: 'bg-[#fef7e6] text-[#1a1a1a] border-[#d97706]',
-  DITOLAK: 'bg-[#1a1a1a] text-[#ff5b46] border-[#1a1a1a]',
-  DITERIMA: 'bg-white text-[#1a1a1a] border-[#1a1a1a]',
-  BAHAN_SIAP: 'bg-white text-[#1a1a1a] border-[#1a1a1a]',
-  PRODUKSI: 'bg-[#eff6ff] text-[#1a1a1a] border-[#1a1a1a]',
-  PENGERINGAN: 'bg-[#fef7e6] text-[#1a1a1a] border-[#d97706]',
-  SIAP_QC: 'bg-[#fff2ef] text-[#1a1a1a] border-[#ff5b46]',
-  REWORK: 'bg-[#ff5b46] text-white border-[#1a1a1a]',
-  LULUS_QC: 'bg-[#ecfdf5] text-[#065f46] border-[#059669]',
-  TERKIRIM: 'bg-[#1a1a1a] text-white border-[#1a1a1a]',
+  PENAWARAN: 'bg-[#F3ECDF] text-[#454436] border-[#605F4B]',
+  NEGOSIASI: 'bg-[#F7EFE1] text-[#454436] border-[#B68036]',
+  DITOLAK: 'bg-[#605F4B] text-[#C47457] border-[#605F4B]',
+  DITERIMA: 'bg-[#FFFDF9] text-[#454436] border-[#605F4B]',
+  BAHAN_SIAP: 'bg-[#FFFDF9] text-[#454436] border-[#605F4B]',
+  PRODUKSI: 'bg-[#F3ECDF] text-[#454436] border-[#605F4B]',
+  PENGERINGAN: 'bg-[#F7EFE1] text-[#454436] border-[#B68036]',
+  SIAP_QC: 'bg-[#F6E6DF] text-[#454436] border-[#C47457]',
+  REWORK: 'bg-[#C47457] text-[#F9F4EA] border-[#605F4B]',
+  LULUS_QC: 'bg-[#ECEDE5] text-[#454436] border-[#5B634B]',
+  TERKIRIM: 'bg-[#605F4B] text-[#F9F4EA] border-[#605F4B]',
 };
 
 export const OrdersAndQcView: React.FC<Props> = ({
@@ -433,8 +433,8 @@ export const OrdersAndQcView: React.FC<Props> = ({
                 onClick={() => setSubtab(t.key)}
                 className={`rounded-xl px-2.5 py-2 text-xs font-bold transition ${
                   subtab === t.key
-                    ? 'bg-[#1a1a1a] text-white shadow-[2px_2px_0_#ff5b46]'
-                    : 'text-[#5a5a5a] hover:bg-[#fff2ef] hover:text-[#1a1a1a]'
+                    ? 'bg-[#605F4B] text-[#F9F4EA] shadow-[2px_2px_0_#C47457]'
+                    : 'text-[#605F4B] hover:bg-[#F6E6DF] hover:text-[#454436]'
                 }`}
               >
                 {t.label}
@@ -466,7 +466,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#1a1a1a]/20 pt-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#605F4B]/20 pt-2.5">
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
@@ -482,8 +482,8 @@ export const OrdersAndQcView: React.FC<Props> = ({
                     onClick={() => setStatusFilter(k)}
                     className={`rounded-full border-[1.5px] px-3 py-1 text-[11px] font-bold transition ${
                       statusFilter === k
-                        ? 'border-[#1a1a1a] bg-[#ff5b46] text-white'
-                        : 'border-[#1a1a1a]/25 bg-white text-[#272727] hover:border-[#1a1a1a]'
+                        ? 'border-[#605F4B] bg-[#C47457] text-[#F9F4EA]'
+                        : 'border-[#605F4B]/25 bg-[#FFFDF9] text-[#605F4B] hover:border-[#605F4B]'
                     }`}
                   >
                     {label}
@@ -497,8 +497,8 @@ export const OrdersAndQcView: React.FC<Props> = ({
                     onClick={() => setLocFilter(loc)}
                     className={`rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase transition ${
                       locFilter === loc
-                        ? 'border-[#1a1a1a] bg-[#1a1a1a] text-white'
-                        : 'border-[#1a1a1a]/25 bg-[#f6f5f2] text-[#272727] hover:border-[#1a1a1a]'
+                        ? 'border-[#605F4B] bg-[#605F4B] text-[#F9F4EA]'
+                        : 'border-[#605F4B]/25 bg-[#F3ECDF] text-[#605F4B] hover:border-[#605F4B]'
                     }`}
                   >
                     {loc === 'ALL' ? 'Semua Sentra' : loc}
@@ -512,13 +512,13 @@ export const OrdersAndQcView: React.FC<Props> = ({
             <form onSubmit={handleCreateOrder} className="sketch-card space-y-4 p-5">
               <div>
                 <p className="editorial-kicker">REQUEST FOR QUOTATION</p>
-                <h3 className="font-display text-base font-bold text-[#1a1a1a]">
+                <h3 className="font-display text-base font-bold text-[#454436]">
                   Buat Permintaan Penawaran (RFQ) &amp; Pesanan Baru
                 </h3>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Nama Pembeli Luar Negeri
                   </span>
                   <input
@@ -530,7 +530,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   />
                 </label>
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Negara Tujuan
                   </span>
                   <input
@@ -542,7 +542,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   />
                 </label>
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Desain Produk
                   </span>
                   <select
@@ -558,7 +558,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   </select>
                 </label>
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Bengkel Pelaksana
                   </span>
                   <select
@@ -575,7 +575,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   </select>
                 </label>
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Batch Asal Bahan
                   </span>
                   <select
@@ -594,7 +594,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block text-xs">
-                    <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                    <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                       Kuantitas (unit)
                     </span>
                     <input
@@ -607,7 +607,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                     />
                   </label>
                   <label className="block text-xs">
-                    <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                    <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                       Penawaran (Rp)
                     </span>
                     <input
@@ -622,7 +622,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   </label>
                 </div>
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Target Tanggal Kirim
                   </span>
                   <input
@@ -634,7 +634,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   />
                 </label>
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Estimasi Pengeringan (hari)
                   </span>
                   <input
@@ -647,7 +647,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   />
                 </label>
                 <label className="block text-xs sm:col-span-2">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Catatan Spesifikasi Awal (v1)
                   </span>
                   <input
@@ -658,12 +658,12 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   />
                 </label>
               </div>
-              <label className="flex items-center gap-2 text-xs font-medium text-[#272727]">
+              <label className="flex items-center gap-2 text-xs font-medium text-[#605F4B]">
                 <input
                   type="checkbox"
                   checked={isNewBuyer}
                   onChange={(e) => setIsNewBuyer(e.target.checked)}
-                  className="h-4 w-4 accent-[#ff5b46]"
+                  className="h-4 w-4 accent-[#C47457]"
                 />
                 Pembeli baru dalam 12 bulan terakhir
               </label>
@@ -706,7 +706,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-sm font-bold text-[#1a1a1a]">
+                        <span className="font-mono text-sm font-bold text-[#454436]">
                           {order.order_code}
                         </span>
                         <span
@@ -716,33 +716,33 @@ export const OrdersAndQcView: React.FC<Props> = ({
                         >
                           {order.status.replace('_', ' ')}
                         </span>
-                        <span className="inline-flex items-center gap-0.5 rounded-full border border-[#1a1a1a]/30 bg-[#f6f5f2] px-2 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a]">
-                          <GitBranch className="h-3 w-3 text-[#ff5b46]" /> v{order.spec_version}
+                        <span className="inline-flex items-center gap-0.5 rounded-full border border-[#605F4B]/30 bg-[#F3ECDF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#454436]">
+                          <GitBranch className="h-3 w-3 text-[#C47457]" /> v{order.spec_version}
                         </span>
                         {order.sync_status === 'PENDING' && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[#1a1a1a] bg-[#fff2ef] px-2 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a]">
-                            <CloudOff className="h-3 w-3 text-[#ff5b46]" /> Pending Sync
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#605F4B] bg-[#F6E6DF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#454436]">
+                            <CloudOff className="h-3 w-3 text-[#C47457]" /> Pending Sync
                           </span>
                         )}
                       </div>
-                      <h3 className="mt-1.5 font-display text-base font-bold text-[#1a1a1a]">
+                      <h3 className="mt-1.5 font-display text-base font-bold text-[#454436]">
                         {order.design_title}{' '}
-                        <span className="font-mono text-xs text-[#ff5b46]">
+                        <span className="font-mono text-xs text-[#C47457]">
                           ({order.quantity} unit)
                         </span>
                       </h3>
-                      <p className="text-xs text-[#5a5a5a]">
+                      <p className="text-xs text-[#605F4B]">
                         {order.primary_workshop_name} ({order.location}) · Pembeli:{' '}
-                        <strong className="text-[#1a1a1a]">
+                        <strong className="text-[#454436]">
                           {order.buyer_name} ({order.buyer_country})
                         </strong>
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-display text-base font-bold text-[#1a1a1a]">
+                      <p className="font-display text-base font-bold text-[#454436]">
                         {formatRupiah(order.agreed_price_total)}
                       </p>
-                      <p className="font-mono text-[10px] text-[#6b6b6b]">
+                      <p className="font-mono text-[10px] text-[#7B7865]">
                         Target: {order.target_ship_date}
                       </p>
                     </div>
@@ -750,17 +750,17 @@ export const OrdersAndQcView: React.FC<Props> = ({
 
                   {/* Metadata Badges */}
                   <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#1a1a1a]/20 bg-[#f6f5f2] px-2.5 py-1 text-[#272727]">
-                      <Clock className="h-3 w-3 text-[#ff5b46]" />
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#605F4B]/20 bg-[#F3ECDF] px-2.5 py-1 text-[#605F4B]">
+                      <Clock className="h-3 w-3 text-[#C47457]" />
                       Pengeringan: {order.drying_days_required} hari
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold ${
                         linkedBatch?.verification_status === 'SAH'
-                          ? 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
+                          ? 'border-[#5B634B] bg-[#ECEDE5] text-[#454436]'
                           : linkedBatch?.verification_status === 'TERVERIFIKASI_BERTAHAP'
-                          ? 'border-[#d97706] bg-[#fef7e6] text-[#1a1a1a]'
-                          : 'border-[#1a1a1a]/20 bg-[#f6f5f2] text-[#272727]'
+                          ? 'border-[#B68036] bg-[#F7EFE1] text-[#454436]'
+                          : 'border-[#605F4B]/20 bg-[#F3ECDF] text-[#605F4B]'
                       }`}
                     >
                       <PackageCheck className="h-3 w-3" />
@@ -770,8 +770,8 @@ export const OrdersAndQcView: React.FC<Props> = ({
                       <span
                         className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold ${
                           latestQc.passed
-                            ? 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
-                            : 'border-[#ff5b46] bg-[#fff2ef] text-[#1a1a1a]'
+                            ? 'border-[#5B634B] bg-[#ECEDE5] text-[#454436]'
+                            : 'border-[#C47457] bg-[#F6E6DF] text-[#454436]'
                         }`}
                       >
                         <ClipboardCheck className="h-3 w-3" />
@@ -780,13 +780,13 @@ export const OrdersAndQcView: React.FC<Props> = ({
                       </span>
                     )}
                     {linkedConsol && (
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-[#1a1a1a] bg-[#1a1a1a] px-2.5 py-1 font-mono text-[10px] font-bold text-white">
-                        <Truck className="h-3 w-3 text-[#ff5b46]" />
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-[#605F4B] bg-[#605F4B] px-2.5 py-1 font-mono text-[10px] font-bold text-[#F9F4EA]">
+                        <Truck className="h-3 w-3 text-[#C47457]" />
                         {linkedConsol.consolidation_code} ({linkedConsol.status})
                       </span>
                     )}
                     {user.role === 'EKSPORTIR' && linkedWorkshop && (
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-[#1a1a1a]/20 bg-white px-2.5 py-1 text-[#272727]">
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-[#605F4B]/20 bg-[#FFFDF9] px-2.5 py-1 text-[#605F4B]">
                         Sisa kapasitas:{' '}
                         <strong>
                           {Math.max(
@@ -801,7 +801,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   </div>
 
                   {order.negotiation_notes && (
-                    <div className="mt-2.5 rounded-xl border-[1.5px] border-dashed border-[#d97706] bg-[#fef7e6] px-3 py-2 text-xs text-[#1a1a1a]">
+                    <div className="mt-2.5 rounded-xl border-[1.5px] border-dashed border-[#B68036] bg-[#F7EFE1] px-3 py-2 text-xs text-[#454436]">
                       <strong>Catatan Negosiasi / Keputusan:</strong> {order.negotiation_notes}
                     </div>
                   )}
@@ -809,7 +809,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   {needsSpecApproval &&
                     order.status !== 'PENAWARAN' &&
                     order.status !== 'DITOLAK' && (
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#ff5b46] bg-[#fff2ef] p-3 text-xs text-[#1a1a1a]">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#C47457] bg-[#F6E6DF] p-3 text-xs text-[#454436]">
                         <span>
                           <strong>Revisi v{latestRev.version_no}:</strong>{' '}
                           {latestRev.change_summary}
@@ -827,7 +827,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                     )}
 
                   {/* Actions Row */}
-                  <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-dashed border-[#1a1a1a]/20 pt-3">
+                  <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-dashed border-[#605F4B]/20 pt-3">
                     <button
                       onClick={() => setSelectedOrderId(isExpanded ? '' : order.id)}
                       className="btn-outline px-3 py-1.5 text-[11px]"
@@ -915,7 +915,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   {/* Negotiation inline panel */}
                   {negotiateOrderId === order.id && (
                     <div className="sketch-card-paper mt-3 space-y-2.5 p-3">
-                      <p className="font-display text-xs font-bold text-[#1a1a1a]">
+                      <p className="font-display text-xs font-bold text-[#454436]">
                         Ajukan Negosiasi Harga / Jadwal
                       </p>
                       <div className="grid gap-2 sm:grid-cols-2">
@@ -975,7 +975,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   {/* Spec history drawer */}
                   {isExpanded && (
                     <div className="sketch-card-paper mt-3 p-3 text-xs">
-                      <p className="font-display font-bold text-[#1a1a1a]">
+                      <p className="font-display font-bold text-[#454436]">
                         Log Versi Spesifikasi (Anti-Miskomunikasi):
                       </p>
                       <ul className="mt-2 space-y-1.5">
@@ -985,17 +985,17 @@ export const OrdersAndQcView: React.FC<Props> = ({
                             className="flex items-start justify-between gap-2"
                           >
                             <span>
-                              <strong className="font-mono text-[#ff5b46]">
+                              <strong className="font-mono text-[#C47457]">
                                 v{rev.version_no}:
                               </strong>{' '}
                               {rev.change_summary}{' '}
-                              <span className="text-[#6b6b6b]">({rev.changed_by})</span>
+                              <span className="text-[#7B7865]">({rev.changed_by})</span>
                             </span>
                             <span
                               className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
                                 rev.artisan_approved
-                                  ? 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
-                                  : 'border-[#d97706] bg-[#fef7e6] text-[#1a1a1a]'
+                                  ? 'border-[#5B634B] bg-[#ECEDE5] text-[#454436]'
+                                  : 'border-[#B68036] bg-[#F7EFE1] text-[#454436]'
                               }`}
                             >
                               {rev.artisan_approved ? 'Disetujui' : 'Menunggu'}
@@ -1017,28 +1017,28 @@ export const OrdersAndQcView: React.FC<Props> = ({
         <div className="space-y-4">
           {canSubmitQc(user) ? (
             <form onSubmit={handleSubmitQc} className="sketch-card space-y-4 p-5">
-              <div className="flex items-start justify-between gap-2 border-b border-dashed border-[#1a1a1a]/25 pb-3">
+              <div className="flex items-start justify-between gap-2 border-b border-dashed border-[#605F4B]/25 pb-3">
                 <div>
                   <p className="editorial-kicker">QUALITY CONTROL · OFFLINE-FIRST</p>
-                  <h3 className="mt-0.5 flex items-center gap-2 font-display text-base font-bold text-[#1a1a1a]">
-                    <ClipboardCheck className="h-4 w-4 text-[#ff5b46]" />
+                  <h3 className="mt-0.5 flex items-center gap-2 font-display text-base font-bold text-[#454436]">
+                    <ClipboardCheck className="h-4 w-4 text-[#C47457]" />
                     Checklist Inspeksi Mutu Digital
                   </h3>
-                  <p className="mt-1 text-xs text-[#5a5a5a]">
+                  <p className="mt-1 text-xs text-[#605F4B]">
                     Bekerja online maupun offline. Jika ada butir yang tidak lolos, pesanan otomatis
-                    masuk tahap <strong className="text-[#1a1a1a]">REWORK</strong> untuk inspeksi
+                    masuk tahap <strong className="text-[#454436]">REWORK</strong> untuk inspeksi
                     ulang.
                   </p>
                 </div>
                 {isOffline && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#1a1a1a] bg-[#fff2ef] px-2.5 py-1 font-mono text-[10px] font-bold text-[#1a1a1a]">
-                    <CloudOff className="h-3.5 w-3.5 text-[#ff5b46]" /> Mode Offline
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#605F4B] bg-[#F6E6DF] px-2.5 py-1 font-mono text-[10px] font-bold text-[#454436]">
+                    <CloudOff className="h-3.5 w-3.5 text-[#C47457]" /> Mode Offline
                   </span>
                 )}
               </div>
 
               <label className="block text-xs">
-                <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                   Pilih Pesanan untuk Diinspeksi
                 </span>
                 <select
@@ -1059,42 +1059,42 @@ export const OrdersAndQcView: React.FC<Props> = ({
               </label>
 
               <div className="grid gap-2.5 sm:grid-cols-2">
-                <label className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] p-3 text-xs font-semibold text-[#1a1a1a]">
+                <label className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#605F4B] bg-[#F3ECDF] p-3 text-xs font-semibold text-[#454436]">
                   <input
                     type="checkbox"
                     checked={chkDim}
                     onChange={(e) => setChkDim(e.target.checked)}
-                    className="h-4 w-4 accent-[#ff5b46]"
+                    className="h-4 w-4 accent-[#C47457]"
                   />
                   1. Dimensi &amp; sambungan sesuai toleransi (±1,5–3 mm)
                 </label>
 
-                <label className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] p-3 text-xs font-semibold text-[#1a1a1a]">
+                <label className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#605F4B] bg-[#F3ECDF] p-3 text-xs font-semibold text-[#454436]">
                   <input
                     type="checkbox"
                     checked={chkMoist}
                     onChange={(e) => setChkMoist(e.target.checked)}
-                    className="h-4 w-4 accent-[#ff5b46]"
+                    className="h-4 w-4 accent-[#C47457]"
                   />
                   2. Kadar air kayu/rotan lolos batas ekspor (≤ 12,5%)
                 </label>
 
-                <label className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] p-3 text-xs font-semibold text-[#1a1a1a]">
+                <label className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#605F4B] bg-[#F3ECDF] p-3 text-xs font-semibold text-[#454436]">
                   <input
                     type="checkbox"
                     checked={chkFinish}
                     onChange={(e) => setChkFinish(e.target.checked)}
-                    className="h-4 w-4 accent-[#ff5b46]"
+                    className="h-4 w-4 accent-[#C47457]"
                   />
                   3. Finishing bebas cacat retak, gores, &amp; jamur
                 </label>
 
-                <label className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] p-3 text-xs font-semibold text-[#1a1a1a]">
+                <label className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#605F4B] bg-[#F3ECDF] p-3 text-xs font-semibold text-[#454436]">
                   <input
                     type="checkbox"
                     checked={chkSpec}
                     onChange={(e) => setChkSpec(e.target.checked)}
-                    className="h-4 w-4 accent-[#ff5b46]"
+                    className="h-4 w-4 accent-[#C47457]"
                   />
                   4. Sesuai versi spesifikasi terbaru &amp; label batch
                 </label>
@@ -1102,7 +1102,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Kadar Air (%)
                   </span>
                   <input
@@ -1114,7 +1114,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   />
                 </label>
                 <label className="block text-xs sm:col-span-2">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Catatan Inspeksi
                   </span>
                   <input
@@ -1129,7 +1129,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
               {/* Photo Evidence Capture / Upload (US-09) */}
               <div className="sketch-card-paper p-3.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-[#1a1a1a]">
+                  <span className="font-bold text-[#454436]">
                     Foto Bukti Inspeksi Mutu (Kamera / Galeri)
                   </span>
                   <label className="btn-outline cursor-pointer px-3.5 py-1.5 text-[11px]">
@@ -1154,9 +1154,9 @@ export const OrdersAndQcView: React.FC<Props> = ({
                     <img
                       src={qcPhotoPreview}
                       alt="Pratinjau foto QC"
-                      className="h-16 w-16 rounded-xl border-[1.5px] border-[#1a1a1a] object-cover"
+                      className="h-16 w-16 rounded-xl border-[1.5px] border-[#605F4B] object-cover"
                     />
-                    <span className="truncate font-mono text-[11px] text-[#5a5a5a]">
+                    <span className="truncate font-mono text-[11px] text-[#605F4B]">
                       {qcPhotoFile?.name}
                     </span>
                   </div>
@@ -1176,20 +1176,20 @@ export const OrdersAndQcView: React.FC<Props> = ({
               </button>
             </form>
           ) : (
-            <div className="sketch-card-flat p-4 text-xs text-[#5a5a5a]">
-              Mode <strong className="text-[#1a1a1a]">Read-Only</strong> untuk peran {user.role}.
+            <div className="sketch-card-flat p-4 text-xs text-[#605F4B]">
+              Mode <strong className="text-[#454436]">Read-Only</strong> untuk peran {user.role}.
               Pengisian checklist QC dilakukan oleh Perajin atau Inspektur QC Koperasi.
             </div>
           )}
 
           {/* Riwayat QC */}
           <div className="sketch-card-flat overflow-hidden">
-            <div className="border-b-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] px-4 py-3">
-              <h3 className="font-display text-sm font-bold text-[#1a1a1a]">
+            <div className="border-b-[1.5px] border-[#605F4B] bg-[#F3ECDF] px-4 py-3">
+              <h3 className="font-display text-sm font-bold text-[#454436]">
                 Riwayat Inspeksi Mutu ({inspections.length})
               </h3>
             </div>
-            <div className="divide-y divide-dashed divide-[#1a1a1a]/20 px-4">
+            <div className="divide-y divide-dashed divide-[#605F4B]/20 px-4">
               {inspections.map((qc) => (
                 <div
                   key={qc.id}
@@ -1197,20 +1197,20 @@ export const OrdersAndQcView: React.FC<Props> = ({
                 >
                   <div className="flex items-start gap-2.5">
                     {qc.passed ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#5B634B]" />
                     ) : (
-                      <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff5b46]" />
+                      <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#C47457]" />
                     )}
                     <div>
-                      <p className="font-bold text-[#1a1a1a]">
+                      <p className="font-bold text-[#454436]">
                         <span className="font-mono">{qc.order_code}</span> · Inspeksi #
                         {qc.attempt_no}{' '}
-                        <span className={qc.passed ? 'text-[#059669]' : 'text-[#ff5b46]'}>
+                        <span className={qc.passed ? 'text-[#5B634B]' : 'text-[#C47457]'}>
                           ({qc.passed ? 'LULUS' : 'REWORK'})
                         </span>
                       </p>
-                      <p className="mt-0.5 text-[#5a5a5a]">{qc.notes}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-[#6b6b6b]">
+                      <p className="mt-0.5 text-[#605F4B]">{qc.notes}</p>
+                      <p className="mt-0.5 font-mono text-[10px] text-[#7B7865]">
                         Kadar air: {qc.moisture_reading_pct}% · Oleh: {qc.inspector_name}
                       </p>
                       {qc.photo_url && (
@@ -1223,14 +1223,14 @@ export const OrdersAndQcView: React.FC<Props> = ({
                           <img
                             src={qc.photo_url}
                             alt={`Foto QC ${qc.order_code}`}
-                            className="h-16 w-24 rounded-xl border-[1.5px] border-[#1a1a1a] object-cover"
+                            className="h-16 w-24 rounded-xl border-[1.5px] border-[#605F4B] object-cover"
                           />
                         </a>
                       )}
                     </div>
                   </div>
                   {qc.sync_status === 'PENDING' && (
-                    <span className="shrink-0 rounded-full border border-[#1a1a1a] bg-[#fff2ef] px-2 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a]">
+                    <span className="shrink-0 rounded-full border border-[#605F4B] bg-[#F6E6DF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#454436]">
                       Pending Sync
                     </span>
                   )}
@@ -1246,11 +1246,11 @@ export const OrdersAndQcView: React.FC<Props> = ({
         <div className="space-y-4">
           <div className="sketch-card p-5">
             <p className="editorial-kicker">MULTI-WORKSHOP ORCHESTRATION</p>
-            <h3 className="mt-0.5 flex items-center gap-2 font-display text-base font-bold text-[#1a1a1a]">
-              <Split className="h-4 w-4 text-[#ff5b46]" />
+            <h3 className="mt-0.5 flex items-center gap-2 font-display text-base font-bold text-[#454436]">
+              <Split className="h-4 w-4 text-[#C47457]" />
               Pembagian Kerja Antar-Bengkel
             </h3>
-            <p className="mt-0.5 text-xs text-[#5a5a5a]">
+            <p className="mt-0.5 text-xs text-[#605F4B]">
               Pecah pesanan ekspor bervolume besar ke beberapa bengkel sesuai sisa kapasitasnya.
             </p>
 
@@ -1269,15 +1269,15 @@ export const OrdersAndQcView: React.FC<Props> = ({
                   return (
                     <div
                       key={al.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] px-3.5 py-2.5 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#605F4B] bg-[#F3ECDF] px-3.5 py-2.5 text-xs"
                     >
                       <div>
-                        <span className="font-mono font-bold text-[#ff5b46]">
+                        <span className="font-mono font-bold text-[#C47457]">
                           {ord?.order_code ?? al.order_id}
                         </span>{' '}
-                        → <strong className="text-[#1a1a1a]">{al.workshop_name}</strong> (
+                        → <strong className="text-[#454436]">{al.workshop_name}</strong> (
                         {al.location})
-                        <span className="ml-2 font-mono text-[#5a5a5a]">
+                        <span className="ml-2 font-mono text-[#605F4B]">
                           · {al.allocated_qty} unit
                         </span>
                       </div>
@@ -1285,10 +1285,10 @@ export const OrdersAndQcView: React.FC<Props> = ({
                         <span
                           className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                             al.status === 'SELESAI'
-                              ? 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
+                              ? 'border-[#5B634B] bg-[#ECEDE5] text-[#454436]'
                               : al.status === 'PROSES'
-                              ? 'border-[#1a1a1a] bg-[#1a1a1a] text-white'
-                              : 'border-[#1a1a1a]/30 bg-white text-[#1a1a1a]'
+                              ? 'border-[#605F4B] bg-[#605F4B] text-[#F9F4EA]'
+                              : 'border-[#605F4B]/30 bg-[#FFFDF9] text-[#454436]'
                           }`}
                         >
                           {al.status}
@@ -1318,7 +1318,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
             {canManageWorkAllocationAndConsolidation(user) && (
               <form
                 onSubmit={handleAddAllocation}
-                className="mt-4 grid gap-2 border-t border-dashed border-[#1a1a1a]/25 pt-4 sm:grid-cols-4"
+                className="mt-4 grid gap-2 border-t border-dashed border-[#605F4B]/25 pt-4 sm:grid-cols-4"
               >
                 <select
                   value={allocOrderId}
@@ -1373,23 +1373,23 @@ export const OrdersAndQcView: React.FC<Props> = ({
         <div className="space-y-4">
           <div className="sketch-card p-5">
             <p className="editorial-kicker">EXPORT CONTAINER CONSOLIDATION</p>
-            <h3 className="mt-0.5 flex items-center gap-2 font-display text-base font-bold text-[#1a1a1a]">
-              <Truck className="h-4 w-4 text-[#ff5b46]" />
+            <h3 className="mt-0.5 flex items-center gap-2 font-display text-base font-bold text-[#454436]">
+              <Truck className="h-4 w-4 text-[#C47457]" />
               Konsolidasi Pengiriman Kontainer
             </h3>
-            <p className="mt-0.5 text-xs text-[#5a5a5a]">
-              Pesanan berstatus <strong className="text-[#1a1a1a]">LULUS QC</strong> dengan batch{' '}
-              <strong className="text-[#1a1a1a]">SAH / Terverifikasi Bertahap</strong> dapat
+            <p className="mt-0.5 text-xs text-[#605F4B]">
+              Pesanan berstatus <strong className="text-[#454436]">LULUS QC</strong> dengan batch{' '}
+              <strong className="text-[#454436]">SAH / Terverifikasi Bertahap</strong> dapat
               digabungkan ke jadwal kontainer.
             </p>
 
             {canManageWorkAllocationAndConsolidation(user) && (
               <div className="sketch-card-paper mt-4 p-4">
-                <p className="font-display text-xs font-bold text-[#1a1a1a]">
+                <p className="font-display text-xs font-bold text-[#454436]">
                   Pesanan Siap Konsolidasi ({eligibleForConsolidation.length}):
                 </p>
                 {eligibleForConsolidation.length === 0 ? (
-                  <p className="mt-1 text-xs text-[#6b6b6b]">
+                  <p className="mt-1 text-xs text-[#7B7865]">
                     Belum ada pesanan LULUS QC baru yang menunggu konsolidasi.
                   </p>
                 ) : (
@@ -1397,7 +1397,7 @@ export const OrdersAndQcView: React.FC<Props> = ({
                     {eligibleForConsolidation.map((o) => (
                       <label
                         key={o.id}
-                        className="flex items-center justify-between rounded-xl border-[1.5px] border-[#1a1a1a] bg-white px-3 py-2.5 text-xs"
+                        className="flex items-center justify-between rounded-xl border-[1.5px] border-[#605F4B] bg-[#FFFDF9] px-3 py-2.5 text-xs"
                       >
                         <span className="flex items-center gap-2">
                           <input
@@ -1410,12 +1410,12 @@ export const OrdersAndQcView: React.FC<Props> = ({
                                   : prev.filter((id) => id !== o.id)
                               )
                             }
-                            className="h-4 w-4 accent-[#ff5b46]"
+                            className="h-4 w-4 accent-[#C47457]"
                           />
                           <strong className="font-mono">{o.order_code}</strong> — {o.design_title} (
                           {o.quantity} unit, {o.location})
                         </span>
-                        <span className="font-mono text-[10px] font-bold text-[#059669]">
+                        <span className="font-mono text-[10px] font-bold text-[#5B634B]">
                           LULUS QC · {o.batch_code}
                         </span>
                       </label>
@@ -1461,20 +1461,20 @@ export const OrdersAndQcView: React.FC<Props> = ({
               {consolidations.map((c) => (
                 <div
                   key={c.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#1a1a1a] bg-white p-3.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#605F4B] bg-[#FFFDF9] p-3.5 text-xs"
                 >
                   <div>
-                    <p className="font-bold text-[#1a1a1a]">
-                      <span className="font-mono text-[#ff5b46]">{c.consolidation_code}</span> ·{' '}
+                    <p className="font-bold text-[#454436]">
+                      <span className="font-mono text-[#C47457]">{c.consolidation_code}</span> ·{' '}
                       {c.container_type}
                     </p>
-                    <p className="mt-0.5 text-[#5a5a5a]">
+                    <p className="mt-0.5 text-[#605F4B]">
                       Hub {c.origin_hub} · {c.order_ids.length} pesanan · {c.total_units} unit ·
                       Berangkat: {c.departure_date}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full border border-[#1a1a1a] bg-[#1a1a1a] px-2.5 py-0.5 font-mono text-[10px] font-bold text-white uppercase">
+                    <span className="rounded-full border border-[#605F4B] bg-[#605F4B] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#F9F4EA] uppercase">
                       {c.status}
                     </span>
                     {canManageWorkAllocationAndConsolidation(user) && c.status === 'TERJADWAL' && (

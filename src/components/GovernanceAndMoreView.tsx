@@ -425,8 +425,8 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                 onClick={() => setSubtab(key)}
                 className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition ${
                   subtab === key
-                    ? 'bg-[#1a1a1a] text-white shadow-[2px_2px_0_#ff5b46]'
-                    : 'text-[#5a5a5a] hover:bg-[#fff2ef] hover:text-[#1a1a1a]'
+                    ? 'bg-[#605F4B] text-[#F9F4EA] shadow-[2px_2px_0_#C47457]'
+                    : 'text-[#605F4B] hover:bg-[#F6E6DF] hover:text-[#454436]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -443,38 +443,38 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
           <div className="sketch-card-dark relative overflow-hidden p-5 sm:p-6">
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute right-2 -bottom-6 font-display text-[110px] leading-none font-bold text-white/[0.06] select-none sm:text-[150px]"
+              className="pointer-events-none absolute right-2 -bottom-6 font-display text-[110px] leading-none font-bold text-[#F9F4EA]/[0.06] select-none sm:text-[150px]"
             >
               MOV
             </span>
 
             <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
               <div>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.18em] text-[#ff5b46] uppercase">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.18em] text-[#CDAD85] uppercase">
                   <TrendingUp className="h-3.5 w-3.5" />
                   EVALUASI INDIKATOR KINERJA (MOV)
                 </span>
-                <h2 className="mt-1.5 font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
-                  Dashboard <span className="text-[#ff5b46]">6 Indikator</span> Operasional
+                <h2 className="mt-1.5 font-display text-xl font-bold tracking-tight text-[#F9F4EA] sm:text-2xl">
+                  Dashboard <span className="text-[#CDAD85]">6 Indikator</span> Operasional
                 </h2>
-                <p className="mt-1 max-w-lg text-xs leading-relaxed text-white/70">
+                <p className="mt-1 max-w-lg text-xs leading-relaxed text-[#F9F4EA]/80">
                   Realisasi dihitung langsung dari data operasional lintas sentra terhadap ambang
                   kelayakan 70% dan target penuh.
                 </p>
               </div>
-              <div className="rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-center">
-                <p className="font-mono text-[9px] font-bold tracking-widest text-white/60 uppercase">
+              <div className="rounded-xl border border-[#CDAD85]/40 bg-[#F9F4EA]/10 px-4 py-2.5 text-center">
+                <p className="font-mono text-[9px] font-bold tracking-widest text-[#F9F4EA]/75 uppercase">
                   LOLOS AMBANG 70%
                 </p>
-                <p className="mt-0.5 font-display text-3xl font-bold text-[#ff5b46]">
+                <p className="mt-0.5 font-display text-3xl font-bold text-[#CDAD85]">
                   {movMetrics.passedThreshold}
-                  <span className="text-lg text-white/50"> / 6</span>
+                  <span className="text-lg text-[#F9F4EA]/60"> / 6</span>
                 </p>
               </div>
             </div>
 
             {/* Filter Wilayah & Export Open Standard */}
-            <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/15 pt-4">
+            <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#CDAD85]/15 pt-4">
               <div className="flex flex-wrap gap-1.5">
                 {(['ALL', 'Jepara', 'Yogyakarta', 'Bali'] as const).map((loc) => (
                   <button
@@ -482,8 +482,8 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                     onClick={() => setMovLocation(loc)}
                     className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
                       movLocation === loc
-                        ? 'border-[#ff5b46] bg-[#ff5b46] text-white'
-                        : 'border-white/25 bg-transparent text-white/80 hover:border-white hover:text-white'
+                        ? 'border-[#C47457] bg-[#C47457] text-[#F9F4EA]'
+                        : 'border-[#CDAD85]/25 bg-transparent text-[#F9F4EA]/80 hover:border-[#F9F4EA] hover:text-[#F9F4EA]'
                     }`}
                   >
                     {loc === 'ALL' ? 'Semua Wilayah' : loc}
@@ -500,7 +500,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                 </button>
                 <button
                   onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/35 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-white hover:text-[#1a1a1a]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#CDAD85]/35 px-3.5 py-1.5 text-xs font-bold text-[#F9F4EA] transition hover:bg-[#FFFDF9] hover:text-[#454436]"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" />
                   Ekspor CSV
@@ -536,20 +536,20 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                 <div key={m.id} className="sketch-card p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="font-mono text-[10px] font-bold tracking-wider text-[#ff5b46] uppercase">
+                      <span className="font-mono text-[10px] font-bold tracking-wider text-[#C47457] uppercase">
                         {m.id} · {m.dimension}
                       </span>
-                      <h3 className="mt-0.5 font-display text-sm font-bold text-[#1a1a1a]">
+                      <h3 className="mt-0.5 font-display text-sm font-bold text-[#454436]">
                         {m.name}
                       </h3>
                     </div>
                     <span
                       className={`shrink-0 rounded-full border-[1.5px] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                         reachedTarget
-                          ? 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
+                          ? 'border-[#5B634B] bg-[#ECEDE5] text-[#454436]'
                           : reachedThreshold
-                          ? 'border-[#d97706] bg-[#fef7e6] text-[#1a1a1a]'
-                          : 'border-[#ff5b46] bg-[#fff2ef] text-[#1a1a1a]'
+                          ? 'border-[#B68036] bg-[#F7EFE1] text-[#454436]'
+                          : 'border-[#C47457] bg-[#F6E6DF] text-[#454436]'
                       }`}
                     >
                       {reachedTarget
@@ -561,39 +561,39 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                   </div>
 
                   <div className="mt-3.5 flex items-baseline justify-between">
-                    <div className="font-display text-3xl font-bold text-[#1a1a1a]">
+                    <div className="font-display text-3xl font-bold text-[#454436]">
                       {m.actual}
-                      <span className="text-sm font-semibold text-[#6b6b6b]">{m.unit}</span>
+                      <span className="text-sm font-semibold text-[#7B7865]">{m.unit}</span>
                     </div>
-                    <div className="text-right font-mono text-[10px] text-[#6b6b6b]">
+                    <div className="text-right font-mono text-[10px] text-[#7B7865]">
                       <div>
-                        Base: <strong className="text-[#1a1a1a]">{m.baseline}{m.unit}</strong>
+                        Base: <strong className="text-[#454436]">{m.baseline}{m.unit}</strong>
                       </div>
                       <div>
-                        70%: <strong className="text-[#ff5b46]">{m.threshold70}{m.unit}</strong> ·
-                        Target: <strong className="text-[#059669]">{m.target100}{m.unit}</strong>
+                        70%: <strong className="text-[#C47457]">{m.threshold70}{m.unit}</strong> ·
+                        Target: <strong className="text-[#5B634B]">{m.target100}{m.unit}</strong>
                       </div>
                     </div>
                   </div>
 
                   {/* Progress bar with 70% marker */}
-                  <div className="relative mt-3 h-3 w-full overflow-hidden rounded-full border-[1.5px] border-[#1a1a1a] bg-[#f6f5f2]">
+                  <div className="relative mt-3 h-3 w-full overflow-hidden rounded-full border-[1.5px] border-[#605F4B] bg-[#F3ECDF]">
                     <div
                       className={`h-full transition-all ${
                         reachedTarget
-                          ? 'bg-[#059669]'
+                          ? 'bg-[#5B634B]'
                           : reachedThreshold
-                          ? 'bg-[#1a1a1a]'
-                          : 'bg-[#ff5b46]'
+                          ? 'bg-[#605F4B]'
+                          : 'bg-[#C47457]'
                       }`}
                       style={{ width: `${Math.round(progressPct)}%` }}
                     />
                     <div
                       title="Ambang Kelayakan 70%"
-                      className="absolute top-0 bottom-0 left-[70%] w-0.5 bg-[#ff5b46]"
+                      className="absolute top-0 bottom-0 left-[70%] w-0.5 bg-[#C47457]"
                     />
                   </div>
-                  <p className="mt-2.5 border-t border-dashed border-[#1a1a1a]/20 pt-2 text-[11px] text-[#5a5a5a]">
+                  <p className="mt-2.5 border-t border-dashed border-[#605F4B]/20 pt-2 text-[11px] text-[#605F4B]">
                     {m.note}
                   </p>
                 </div>
@@ -601,9 +601,9 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
             })}
           </div>
 
-          <div className="sketch-card-flat flex flex-wrap items-center justify-between gap-3 p-4 text-xs text-[#272727]">
+          <div className="sketch-card-flat flex flex-wrap items-center justify-between gap-3 p-4 text-xs text-[#605F4B]">
             <div className="flex items-start gap-2.5">
-              <Download className="mt-0.5 h-4 w-4 shrink-0 text-[#ff5b46]" />
+              <Download className="mt-0.5 h-4 w-4 shrink-0 text-[#C47457]" />
               <div>
                 Ekspor data menggunakan format standar terbuka <strong>JSON</strong>,{' '}
                 <strong>CSV</strong>, dan skema <strong>OpenAPI 3.0</strong> untuk integrasi
@@ -666,13 +666,13 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
       {subtab === 'sync' && allowedSubtabs.includes('sync') && (
         <div className="space-y-4">
           <div className="sketch-card p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#1a1a1a]/25 pb-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#605F4B]/25 pb-3.5">
               <div>
                 <p className="editorial-kicker">OFFLINE-FIRST SYNC QUEUE</p>
-                <h3 className="font-display text-base font-bold text-[#1a1a1a]">
+                <h3 className="font-display text-base font-bold text-[#454436]">
                   Antrean Sinkronisasi Offline
                 </h3>
-                <p className="mt-0.5 font-mono text-[11px] text-[#6b6b6b]">
+                <p className="mt-0.5 font-mono text-[11px] text-[#7B7865]">
                   {pendingSyncItems.length} tertunda · {conflictSyncItems.length} konflik ·{' '}
                   {syncedCount} tersinkron
                 </p>
@@ -699,8 +699,8 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
             </div>
 
             {syncQueue.length === 0 ? (
-              <div className="sketch-card-paper mt-4 flex items-center gap-2.5 p-3.5 text-xs text-[#272727]">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669]" />
+              <div className="sketch-card-paper mt-4 flex items-center gap-2.5 p-3.5 text-xs text-[#605F4B]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#5B634B]" />
                 Seluruh transaksi sudah tersinkron dengan server. Perubahan yang dibuat saat
                 offline akan muncul di daftar ini.
               </div>
@@ -711,18 +711,18 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                     key={item.id}
                     className={`space-y-2 rounded-xl border-[1.5px] px-3.5 py-3 text-xs ${
                       item.status === 'CONFLICT'
-                        ? 'border-[#ff5b46] bg-[#fff2ef]'
-                        : 'border-[#1a1a1a]/25 bg-[#f6f5f2]'
+                        ? 'border-[#C47457] bg-[#F6E6DF]'
+                        : 'border-[#605F4B]/25 bg-[#F3ECDF]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="font-mono text-[10px] font-bold text-[#6b6b6b] uppercase">
+                        <span className="font-mono text-[10px] font-bold text-[#7B7865] uppercase">
                           {item.operation} · {item.entity}
                         </span>
-                        <p className="mt-0.5 font-bold text-[#1a1a1a]">{item.summary}</p>
+                        <p className="mt-0.5 font-bold text-[#454436]">{item.summary}</p>
                         {item.conflict_message && (
-                          <p className="mt-1 text-[11px] font-bold text-[#ff5b46]">
+                          <p className="mt-1 text-[11px] font-bold text-[#C47457]">
                             Konflik: {item.conflict_message}
                           </p>
                         )}
@@ -730,10 +730,10 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                       <span
                         className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                           item.status === 'CONFLICT'
-                            ? 'border-[#1a1a1a] bg-[#ff5b46] text-white'
+                            ? 'border-[#605F4B] bg-[#C47457] text-[#F9F4EA]'
                             : item.status === 'PENDING'
-                            ? 'border-[#d97706] bg-[#fef7e6] text-[#1a1a1a]'
-                            : 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
+                            ? 'border-[#B68036] bg-[#F7EFE1] text-[#454436]'
+                            : 'border-[#5B634B] bg-[#ECEDE5] text-[#454436]'
                         }`}
                       >
                         {item.status}
@@ -781,8 +781,8 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
           <div className="sketch-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#ff5b46]" />
-                <h3 className="font-display text-base font-bold text-[#1a1a1a]">
+                <ShieldCheck className="h-4 w-4 text-[#C47457]" />
+                <h3 className="font-display text-base font-bold text-[#454436]">
                   {user.role === 'DESAINER'
                     ? `Log Akses IP Desain Anda (${filteredAudits.length})`
                     : `Jejak Audit Sistem (${filteredAudits.length})`}
@@ -804,8 +804,8 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                       onClick={() => setAuditFilter(k)}
                       className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
                         auditFilter === k
-                          ? 'border-[#1a1a1a] bg-[#1a1a1a] text-white'
-                          : 'border-[#1a1a1a]/25 bg-white text-[#272727] hover:border-[#1a1a1a]'
+                          ? 'border-[#605F4B] bg-[#605F4B] text-[#F9F4EA]'
+                          : 'border-[#605F4B]/25 bg-[#FFFDF9] text-[#605F4B] hover:border-[#605F4B]'
                       }`}
                     >
                       {label}
@@ -826,7 +826,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
               {filteredAudits.map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-xl border border-[#1a1a1a]/20 bg-[#f6f5f2] p-3 text-xs"
+                  className="rounded-xl border border-[#605F4B]/20 bg-[#F3ECDF] p-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -837,16 +837,16 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                       >
                         {ROLE_LABELS[log.actor_role]}
                       </span>
-                      <span className="font-bold text-[#1a1a1a]">{log.actor_name}</span>
-                      <span className="rounded-md border border-[#1a1a1a]/20 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#ff5b46]">
+                      <span className="font-bold text-[#454436]">{log.actor_name}</span>
+                      <span className="rounded-md border border-[#605F4B]/20 bg-[#FFFDF9] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#C47457]">
                         {log.action}
                       </span>
                     </div>
-                    <span className="font-mono text-[10px] text-[#6b6b6b]">
+                    <span className="font-mono text-[10px] text-[#7B7865]">
                       {new Date(log.created_at).toLocaleString('id-ID')}
                     </span>
                   </div>
-                  <p className="mt-1.5 leading-relaxed text-[#272727]">{log.summary}</p>
+                  <p className="mt-1.5 leading-relaxed text-[#605F4B]">{log.summary}</p>
                 </div>
               ))}
             </div>

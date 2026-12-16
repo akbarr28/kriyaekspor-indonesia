@@ -18,13 +18,13 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export const ROLE_COLORS: Record<UserRole, string> = {
-  PERAJIN: 'bg-[#fff2ef] text-[#1a1a1a] border-[#ff5b46]',
-  DESAINER: 'bg-[#1a1a1a] text-white border-[#1a1a1a]',
-  PEMASOK: 'bg-[#fef7e6] text-[#1a1a1a] border-[#d97706]',
-  EKSPORTIR: 'bg-[#eff6ff] text-[#1a1a1a] border-[#1a1a1a]',
-  VERIFIER: 'bg-[#ecfdf5] text-[#065f46] border-[#059669]',
-  DINAS: 'bg-[#f6f5f2] text-[#1a1a1a] border-[#1a1a1a]',
-  ADMIN: 'bg-[#ff5b46] text-white border-[#1a1a1a]',
+  PERAJIN: 'bg-[#F6E6DF] text-[#454436] border-[#C47457]',
+  DESAINER: 'bg-[#605F4B] text-[#F9F4EA] border-[#605F4B]',
+  PEMASOK: 'bg-[#F7EFE1] text-[#454436] border-[#B68036]',
+  EKSPORTIR: 'bg-[#F3ECDF] text-[#454436] border-[#CDAD85]',
+  VERIFIER: 'bg-[#ECEDE5] text-[#454436] border-[#9C9E80]',
+  DINAS: 'bg-[#F9F4EA] text-[#454436] border-[#605F4B]',
+  ADMIN: 'bg-[#C47457] text-[#FFFDF9] border-[#605F4B]',
 };
 
 /**

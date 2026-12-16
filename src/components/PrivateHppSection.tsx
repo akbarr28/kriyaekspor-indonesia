@@ -119,9 +119,9 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
 
   if (user.role !== 'PERAJIN' || !user.workshop_id) {
     return (
-      <div className="sketch-card p-6 text-center text-xs text-[#5a5a5a]">
-        <Lock className="mx-auto h-6 w-6 text-[#ff5b46]" />
-        <p className="mt-2 font-display font-bold text-[#1a1a1a]">
+      <div className="sketch-card p-6 text-center text-xs text-[#605F4B]">
+        <Lock className="mx-auto h-6 w-6 text-[#C47457]" />
+        <p className="mt-2 font-display font-bold text-[#454436]">
           Modul HPP &amp; Margin Privat hanya tersedia untuk pemilik bengkel.
         </p>
       </div>
@@ -134,17 +134,17 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
       <div className="sketch-card-dark relative overflow-hidden p-5">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -right-2 -bottom-6 font-display text-[96px] leading-none font-bold text-white/[0.05] select-none"
+          className="pointer-events-none absolute -right-2 -bottom-6 font-display text-[96px] leading-none font-bold text-[#F9F4EA]/[0.05] select-none"
         >
           HPP
         </span>
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#ff5b46] uppercase">
+            <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#CDAD85] uppercase">
               BRANKAS PRIVAT TIER-3 · HANYA BENGKEL ANDA
             </p>
-            <h3 className="mt-1 flex items-center gap-2 font-display text-lg font-bold text-white">
-              <Lock className="h-4 w-4 text-[#ff5b46]" />
+            <h3 className="mt-1 flex items-center gap-2 font-display text-lg font-bold text-[#F9F4EA]">
+              <Lock className="h-4 w-4 text-[#CDAD85]" />
               {user.organization} ({myCosts.length} Catatan)
             </h3>
           </div>
@@ -163,38 +163,38 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
       {/* Financial Summary Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="sketch-card p-3.5">
-          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#7B7865] uppercase">
             Pendapatan
           </p>
-          <p className="mt-1.5 font-display text-sm font-bold text-[#1a1a1a]">
+          <p className="mt-1.5 font-display text-sm font-bold text-[#454436]">
             {formatRupiah(summary.totalRevenue)}
           </p>
         </div>
         <div className="sketch-card p-3.5">
-          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#7B7865] uppercase">
             Total HPP
           </p>
-          <p className="mt-1.5 font-display text-sm font-bold text-[#1a1a1a]">
+          <p className="mt-1.5 font-display text-sm font-bold text-[#454436]">
             {formatRupiah(summary.totalHpp)}
           </p>
         </div>
         <div className="sketch-card p-3.5">
-          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#7B7865] uppercase">
             Laba Bersih
           </p>
           <p
             className={`mt-1.5 font-display text-sm font-bold ${
-              summary.totalProfit >= 0 ? 'text-[#059669]' : 'text-[#ff5b46]'
+              summary.totalProfit >= 0 ? 'text-[#5B634B]' : 'text-[#C47457]'
             }`}
           >
             {formatRupiah(summary.totalProfit)}
           </p>
         </div>
         <div className="sketch-card p-3.5">
-          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#7B7865] uppercase">
             Rata-rata Margin
           </p>
-          <p className="mt-1.5 font-display text-2xl font-bold text-[#ff5b46]">
+          <p className="mt-1.5 font-display text-2xl font-bold text-[#C47457]">
             {summary.avgMargin}%
           </p>
         </div>
@@ -203,10 +203,10 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
       {/* Calculator Form */}
       {showForm && (
         <form onSubmit={handleSave} className="sketch-card space-y-4 p-5">
-          <div className="flex items-center justify-between border-b border-dashed border-[#1a1a1a]/25 pb-3">
+          <div className="flex items-center justify-between border-b border-dashed border-[#605F4B]/25 pb-3">
             <div>
               <p className="editorial-kicker">KALKULATOR HPP INTERNAL</p>
-              <h4 className="font-display text-base font-bold text-[#1a1a1a]">
+              <h4 className="font-display text-base font-bold text-[#454436]">
                 Kalkulator HPP &amp; Margin Privat
               </h4>
             </div>
@@ -220,7 +220,7 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
           </div>
 
           <div>
-            <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+            <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
               Pilih Pesanan
             </label>
             <select
@@ -239,7 +239,7 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Biaya Bahan Baku (Rp)
               </label>
               <input
@@ -252,7 +252,7 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
               />
             </div>
             <div>
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Biaya Tenaga Kerja / Tukang (Rp)
               </label>
               <input
@@ -265,7 +265,7 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
               />
             </div>
             <div>
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Overhead, Pengeringan &amp; Kemasan (Rp)
               </label>
               <input
@@ -278,7 +278,7 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
               />
             </div>
             <div>
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Nilai Kontrak / Pendapatan (Rp)
               </label>
               <input
@@ -291,7 +291,7 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Catatan Biaya Internal (Opsional)
               </label>
               <input
@@ -303,24 +303,24 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] p-3.5 text-center text-white">
+          <div className="grid grid-cols-3 gap-2 rounded-xl border-[1.5px] border-[#605F4B] bg-[#605F4B] p-3.5 text-center text-[#F9F4EA]">
             <div>
-              <p className="font-mono text-[10px] text-white/60 uppercase">Total HPP</p>
+              <p className="font-mono text-[10px] text-[#F9F4EA]/60 uppercase">Total HPP</p>
               <p className="mt-0.5 font-display text-xs font-bold">{formatRupiah(liveTotalCost)}</p>
             </div>
             <div>
-              <p className="font-mono text-[10px] text-white/60 uppercase">Laba Bersih</p>
+              <p className="font-mono text-[10px] text-[#F9F4EA]/60 uppercase">Laba Bersih</p>
               <p
                 className={`mt-0.5 font-display text-xs font-bold ${
-                  liveProfit >= 0 ? 'text-[#34d399]' : 'text-[#ff5b46]'
+                  liveProfit >= 0 ? 'text-[#CDAD85]' : 'text-[#C47457]'
                 }`}
               >
                 {formatRupiah(liveProfit)}
               </p>
             </div>
             <div>
-              <p className="font-mono text-[10px] text-white/60 uppercase">Margin Bersih</p>
-              <p className="mt-0.5 font-display text-base font-bold text-[#ff5b46]">
+              <p className="font-mono text-[10px] text-[#F9F4EA]/70 uppercase">Margin Bersih</p>
+              <p className="mt-0.5 font-display text-base font-bold text-[#CDAD85]">
                 {liveMarginPct}%
               </p>
             </div>
@@ -343,26 +343,26 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-[#1a1a1a]">
+                    <span className="font-mono text-sm font-bold text-[#454436]">
                       {c.order_code}
                     </span>
                     {c.sync_status === 'PENDING' && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#1a1a1a] bg-[#fff2ef] px-2 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a]">
-                        <CloudOff className="h-3 w-3 text-[#ff5b46]" /> Offline
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#605F4B] bg-[#F6E6DF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#454436]">
+                        <CloudOff className="h-3 w-3 text-[#C47457]" /> Offline
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-xs text-[#5a5a5a]">
-                    Pendapatan: <strong className="text-[#1a1a1a]">{formatRupiah(c.revenue_received)}</strong>
+                  <p className="mt-0.5 text-xs text-[#605F4B]">
+                    Pendapatan: <strong className="text-[#454436]">{formatRupiah(c.revenue_received)}</strong>
                   </p>
                 </div>
                 <span
                   className={`rounded-full border-[1.5px] px-3 py-1 font-mono text-xs font-bold ${
                     c.net_margin_pct >= 18
-                      ? 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
+                      ? 'border-[#5B634B] bg-[#ECEDE5] text-[#454436]'
                       : c.net_margin_pct >= 16
-                      ? 'border-[#d97706] bg-[#fef7e6] text-[#1a1a1a]'
-                      : 'border-[#ff5b46] bg-[#fff2ef] text-[#1a1a1a]'
+                      ? 'border-[#B68036] bg-[#F7EFE1] text-[#454436]'
+                      : 'border-[#C47457] bg-[#F6E6DF] text-[#454436]'
                   }`}
                 >
                   Margin {c.net_margin_pct}%
@@ -371,26 +371,26 @@ export const PrivateHppSection: React.FC<Props> = ({ user, isOffline, onNotify }
 
               <div className="sketch-card-paper mt-3 grid grid-cols-2 gap-2.5 p-3 text-xs sm:grid-cols-4">
                 <div>
-                  <span className="font-mono text-[10px] text-[#6b6b6b] uppercase">Bahan Baku</span>
-                  <p className="mt-0.5 font-bold text-[#1a1a1a]">{formatRupiah(c.material_cost)}</p>
+                  <span className="font-mono text-[10px] text-[#7B7865] uppercase">Bahan Baku</span>
+                  <p className="mt-0.5 font-bold text-[#454436]">{formatRupiah(c.material_cost)}</p>
                 </div>
                 <div>
-                  <span className="font-mono text-[10px] text-[#6b6b6b] uppercase">Tenaga Kerja</span>
-                  <p className="mt-0.5 font-bold text-[#1a1a1a]">{formatRupiah(c.labor_cost)}</p>
+                  <span className="font-mono text-[10px] text-[#7B7865] uppercase">Tenaga Kerja</span>
+                  <p className="mt-0.5 font-bold text-[#454436]">{formatRupiah(c.labor_cost)}</p>
                 </div>
                 <div>
-                  <span className="font-mono text-[10px] text-[#6b6b6b] uppercase">Overhead</span>
-                  <p className="mt-0.5 font-bold text-[#1a1a1a]">{formatRupiah(c.overhead_cost)}</p>
+                  <span className="font-mono text-[10px] text-[#7B7865] uppercase">Overhead</span>
+                  <p className="mt-0.5 font-bold text-[#454436]">{formatRupiah(c.overhead_cost)}</p>
                 </div>
                 <div>
-                  <span className="font-mono text-[10px] text-[#6b6b6b] uppercase">Laba Bersih</span>
-                  <p className="mt-0.5 font-bold text-[#059669]">{formatRupiah(netProfit)}</p>
+                  <span className="font-mono text-[10px] text-[#7B7865] uppercase">Laba Bersih</span>
+                  <p className="mt-0.5 font-bold text-[#5B634B]">{formatRupiah(netProfit)}</p>
                 </div>
               </div>
 
-              {c.notes && <p className="mt-2.5 text-xs text-[#5a5a5a]">Catatan: {c.notes}</p>}
+              {c.notes && <p className="mt-2.5 text-xs text-[#605F4B]">Catatan: {c.notes}</p>}
 
-              <div className="mt-3 flex justify-end gap-2 border-t border-dashed border-[#1a1a1a]/20 pt-2.5">
+              <div className="mt-3 flex justify-end gap-2 border-t border-dashed border-[#605F4B]/20 pt-2.5">
                 <button
                   onClick={() => openEditorForOrder(c.order_id)}
                   className="btn-outline px-3 py-1 text-[11px]"

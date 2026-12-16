@@ -209,15 +209,15 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
     <div className="space-y-5">
       {/* Header & Designer Upload Action */}
       <div className="sketch-card flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex items-start gap-3 text-xs text-[#272727]">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#fff2ef] text-[#ff5b46]">
+        <div className="flex items-start gap-3 text-xs text-[#605F4B]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#605F4B] bg-[#F6E6DF] text-[#C47457]">
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div>
             <p className="editorial-kicker">PERLINDUNGAN HAK CIPTA DESAIN</p>
-            <p className="mt-0.5 leading-relaxed text-[#5a5a5a]">
+            <p className="mt-0.5 leading-relaxed text-[#605F4B]">
               Metadata katalog dapat dilihat seluruh mitra. Berkas blueprint penuh berstatus{' '}
-              <strong className="text-[#1a1a1a]">Terbatas</strong> memerlukan persetujuan Desainer
+              <strong className="text-[#454436]">Terbatas</strong> memerlukan persetujuan Desainer
               dan dibubuhi watermark identitas pengunduh.
             </p>
           </div>
@@ -233,10 +233,10 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
       {/* Designer Upload / Edit Form (US-02) */}
       {showDesignForm && user.role === 'DESAINER' && (
         <form onSubmit={handleSaveDesign} className="sketch-card space-y-4 p-5">
-          <div className="flex items-center justify-between border-b border-dashed border-[#1a1a1a]/25 pb-3">
+          <div className="flex items-center justify-between border-b border-dashed border-[#605F4B]/25 pb-3">
             <div>
               <p className="editorial-kicker">KATALOG 2-TINGKAT</p>
-              <h3 className="font-display text-base font-bold text-[#1a1a1a]">
+              <h3 className="font-display text-base font-bold text-[#454436]">
                 {editingDesignId ? 'Ubah Desain Katalog' : 'Unggah Desain Baru'}
               </h3>
             </div>
@@ -250,14 +250,14 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
           </div>
 
           {formError && (
-            <div className="rounded-xl border-[1.5px] border-[#ff5b46] bg-[#fff2ef] px-3.5 py-2.5 text-xs font-semibold text-[#1a1a1a]">
+            <div className="rounded-xl border-[1.5px] border-[#C47457] bg-[#F6E6DF] px-3.5 py-2.5 text-xs font-semibold text-[#454436]">
               {formError}
             </div>
           )}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#454436] uppercase">
                 Judul Desain
               </label>
               <input
@@ -270,7 +270,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
             </div>
 
             <div>
-              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#454436] uppercase">
                 Kategori
               </label>
               <select
@@ -289,7 +289,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
             </div>
 
             <div>
-              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#454436] uppercase">
                 Sentra Asal
               </label>
               <select
@@ -311,7 +311,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
             </div>
 
             <div>
-              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#454436] uppercase">
                 Dimensi Publik (P × L × T)
               </label>
               <input
@@ -324,7 +324,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
             </div>
 
             <div>
-              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#454436] uppercase">
                 Level Akses Berkas
               </label>
               <select
@@ -343,7 +343,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[11px] font-bold tracking-wider text-[#454436] uppercase">
                 Ringkasan Publik (Terlihat di Katalog)
               </label>
               <textarea
@@ -360,11 +360,11 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
           {/* File Uploads: Public Thumbnail + Restricted Blueprint */}
           <div className="sketch-card-paper grid gap-3 p-3.5 sm:grid-cols-2">
             <div>
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Foto Thumbnail Publik (JPG/PNG)
               </label>
-              <label className="mt-1.5 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-[#1a1a1a] bg-white px-3 py-2.5 text-xs font-bold text-[#1a1a1a] transition hover:border-[#ff5b46] hover:text-[#ff5b46]">
-                <Upload className="h-3.5 w-3.5 text-[#ff5b46]" />
+              <label className="mt-1.5 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-[#605F4B] bg-[#FFFDF9] px-3 py-2.5 text-xs font-bold text-[#454436] transition hover:border-[#C47457] hover:text-[#C47457]">
+                <Upload className="h-3.5 w-3.5 text-[#C47457]" />
                 <span className="truncate">
                   {formState.thumbnailFile
                     ? formState.thumbnailFile.name
@@ -384,11 +384,11 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
             </div>
 
             <div>
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Berkas Blueprint Penuh (Terproteksi)
               </label>
-              <label className="mt-1.5 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-[#1a1a1a] bg-white px-3 py-2.5 text-xs font-bold text-[#1a1a1a] transition hover:border-[#ff5b46] hover:text-[#ff5b46]">
-                <Upload className="h-3.5 w-3.5 text-[#ff5b46]" />
+              <label className="mt-1.5 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-[#605F4B] bg-[#FFFDF9] px-3 py-2.5 text-xs font-bold text-[#454436] transition hover:border-[#C47457] hover:text-[#C47457]">
+                <Upload className="h-3.5 w-3.5 text-[#C47457]" />
                 <span className="truncate">
                   {formState.blueprintFile
                     ? formState.blueprintFile.name
@@ -410,12 +410,12 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
 
           {/* Technical Blueprint Specs (Tier 2) */}
           <div className="sketch-card-flat space-y-3 p-3.5">
-            <p className="font-display text-xs font-bold text-[#1a1a1a]">
+            <p className="font-display text-xs font-bold text-[#454436]">
               Spesifikasi Teknis Blueprint (Hanya Terbuka Setelah Izin Disetujui)
             </p>
             <div className="grid gap-2.5 sm:grid-cols-2">
               <div>
-                <label className="font-mono text-[10px] font-bold text-[#5a5a5a] uppercase">
+                <label className="font-mono text-[10px] font-bold text-[#605F4B] uppercase">
                   Mutu Bahan
                 </label>
                 <input
@@ -431,7 +431,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                 />
               </div>
               <div>
-                <label className="font-mono text-[10px] font-bold text-[#5a5a5a] uppercase">
+                <label className="font-mono text-[10px] font-bold text-[#605F4B] uppercase">
                   Batas Kadar Air Maks (%)
                 </label>
                 <input
@@ -451,7 +451,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                 />
               </div>
               <div>
-                <label className="font-mono text-[10px] font-bold text-[#5a5a5a] uppercase">
+                <label className="font-mono text-[10px] font-bold text-[#605F4B] uppercase">
                   Detail Sambungan
                 </label>
                 <input
@@ -470,7 +470,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                 />
               </div>
               <div>
-                <label className="font-mono text-[10px] font-bold text-[#5a5a5a] uppercase">
+                <label className="font-mono text-[10px] font-bold text-[#605F4B] uppercase">
                   Finishing
                 </label>
                 <input
@@ -489,7 +489,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                 />
               </div>
               <div>
-                <label className="font-mono text-[10px] font-bold text-[#5a5a5a] uppercase">
+                <label className="font-mono text-[10px] font-bold text-[#605F4B] uppercase">
                   Toleransi (mm)
                 </label>
                 <input
@@ -509,7 +509,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                 />
               </div>
               <div>
-                <label className="font-mono text-[10px] font-bold text-[#5a5a5a] uppercase">
+                <label className="font-mono text-[10px] font-bold text-[#605F4B] uppercase">
                   Catatan Produksi
                 </label>
                 <input
@@ -552,12 +552,12 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
       {/* Designer Approval Queue */}
       {user.role === 'DESAINER' && (
         <div className="sketch-card-flat p-4">
-          <h3 className="flex items-center gap-2 font-display text-sm font-bold text-[#1a1a1a]">
-            <KeyRound className="h-4 w-4 text-[#ff5b46]" />
+          <h3 className="flex items-center gap-2 font-display text-sm font-bold text-[#454436]">
+            <KeyRound className="h-4 w-4 text-[#C47457]" />
             Permintaan Izin Akses Berkas ({pendingForDesigner.length})
           </h3>
           {pendingForDesigner.length === 0 ? (
-            <p className="mt-1.5 text-xs text-[#6b6b6b]">
+            <p className="mt-1.5 text-xs text-[#7B7865]">
               Belum ada permintaan akses berkas desain yang menunggu persetujuan.
             </p>
           ) : (
@@ -567,20 +567,20 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                 return (
                   <div
                     key={g.id}
-                    className="flex flex-col gap-2.5 rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2.5 rounded-xl border-[1.5px] border-[#605F4B] bg-[#F3ECDF] p-3.5 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="text-xs">
-                      <p className="font-bold text-[#1a1a1a]">
+                      <p className="font-bold text-[#454436]">
                         {g.requester_name}{' '}
-                        <span className="rounded-full border border-[#1a1a1a] bg-white px-2 py-0.5 font-mono text-[10px] font-bold">
+                        <span className="rounded-full border border-[#605F4B] bg-[#FFFDF9] px-2 py-0.5 font-mono text-[10px] font-bold">
                           {g.requester_role}
                         </span>
                       </p>
-                      <p className="mt-1 text-[#272727]">
+                      <p className="mt-1 text-[#605F4B]">
                         Desain: <strong>{d?.title}</strong> · Watermark:{' '}
-                        <code className="font-mono text-[#ff5b46]">{g.watermark_code}</code>
+                        <code className="font-mono text-[#C47457]">{g.watermark_code}</code>
                       </p>
-                      <p className="text-[#6b6b6b]">Tujuan: {g.purpose}</p>
+                      <p className="text-[#7B7865]">Tujuan: {g.purpose}</p>
                     </div>
                     <div className="flex shrink-0 gap-2">
                       <button
@@ -605,8 +605,8 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
           )}
 
           {activeGrantsForDesigner.length > 0 && (
-            <div className="mt-4 border-t border-dashed border-[#1a1a1a]/25 pt-3.5">
-              <h4 className="font-mono text-[11px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+            <div className="mt-4 border-t border-dashed border-[#605F4B]/25 pt-3.5">
+              <h4 className="font-mono text-[11px] font-bold tracking-wider text-[#454436] uppercase">
                 Izin Akses Aktif ({activeGrantsForDesigner.length})
               </h4>
               <div className="mt-2 space-y-2">
@@ -615,13 +615,13 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                   return (
                     <div
                       key={g.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#1a1a1a]/20 bg-white px-3 py-2 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#605F4B]/20 bg-[#FFFDF9] px-3 py-2 text-xs"
                     >
                       <div>
-                        <span className="font-bold text-[#1a1a1a]">{g.requester_name}</span>
-                        <span className="text-[#6b6b6b]">
+                        <span className="font-bold text-[#454436]">{g.requester_name}</span>
+                        <span className="text-[#7B7865]">
                           {' '}
-                          · {d?.title} · <code className="text-[#ff5b46]">{g.watermark_code}</code>
+                          · {d?.title} · <code className="text-[#C47457]">{g.watermark_code}</code>
                         </span>
                       </div>
                       <button
@@ -643,7 +643,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
       {/* Search & Filter Bar */}
       <div className="sketch-card-flat flex flex-wrap items-center justify-between gap-2.5 p-3">
         <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6b6b6b]" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#7B7865]" />
           <input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -697,7 +697,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
               className="sketch-card sketch-interactive flex flex-col justify-between overflow-hidden p-4"
             >
               <div>
-                <div className="sketch-dot-bg relative mb-3.5 flex h-40 flex-col items-center justify-center overflow-hidden rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] text-center">
+                <div className="sketch-dot-bg relative mb-3.5 flex h-40 flex-col items-center justify-center overflow-hidden rounded-xl border-[1.5px] border-[#605F4B] bg-[#F3ECDF] text-center">
                   {design.thumbnail_url ? (
                     <img
                       src={design.thumbnail_url}
@@ -705,22 +705,22 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="p-3 text-[#272727]">
-                      <Palette className="mx-auto h-7 w-7 text-[#ff5b46]" />
-                      <p className="mt-1.5 font-display text-xs font-bold text-[#1a1a1a]">
+                    <div className="p-3 text-[#605F4B]">
+                      <Palette className="mx-auto h-7 w-7 text-[#C47457]" />
+                      <p className="mt-1.5 font-display text-xs font-bold text-[#454436]">
                         {design.category}
                       </p>
-                      <p className="font-mono text-[10px] text-[#6b6b6b]">
+                      <p className="font-mono text-[10px] text-[#7B7865]">
                         {design.dimensions_public}
                       </p>
                     </div>
                   )}
 
                   <span
-                    className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-[#1a1a1a] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                    className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-[#605F4B] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                       design.access_level === 'RESTRICTED'
-                        ? 'bg-[#1a1a1a] text-[#ff5b46]'
-                        : 'bg-white text-[#1a1a1a]'
+                        ? 'bg-[#605F4B] text-[#C47457]'
+                        : 'bg-[#FFFDF9] text-[#454436]'
                     }`}
                   >
                     {design.access_level === 'RESTRICTED' ? (
@@ -737,13 +737,13 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
 
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-mono text-[10px] font-bold tracking-wider text-[#ff5b46] uppercase">
+                    <p className="font-mono text-[10px] font-bold tracking-wider text-[#C47457] uppercase">
                       {design.category} · {design.location_origin}
                     </p>
-                    <h3 className="mt-0.5 font-display text-base font-bold text-[#1a1a1a]">
+                    <h3 className="mt-0.5 font-display text-base font-bold text-[#454436]">
                       {design.title}
                     </h3>
-                    <p className="text-[11px] text-[#6b6b6b]">
+                    <p className="text-[11px] text-[#7B7865]">
                       {design.designer_name} · {design.dimensions_public}
                     </p>
                   </div>
@@ -756,15 +756,15 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                     </button>
                   )}
                 </div>
-                <p className="mt-2.5 text-xs leading-relaxed text-[#5a5a5a]">
+                <p className="mt-2.5 text-xs leading-relaxed text-[#605F4B]">
                   {design.public_summary}
                 </p>
               </div>
 
-              <div className="mt-4 border-t border-dashed border-[#1a1a1a]/25 pt-3.5">
+              <div className="mt-4 border-t border-dashed border-[#605F4B]/25 pt-3.5">
                 {access.allowed ? (
                   <div className="space-y-2.5">
-                    <p className="font-mono text-[11px] font-bold text-[#059669]">
+                    <p className="font-mono text-[11px] font-bold text-[#5B634B]">
                       ✓ {access.reason}
                     </p>
                     <button
@@ -781,16 +781,16 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                     </button>
                   </div>
                 ) : myPending ? (
-                  <div className="rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#fef7e6] px-3 py-2.5 text-xs text-[#1a1a1a]">
+                  <div className="rounded-xl border-[1.5px] border-[#605F4B] bg-[#F7EFE1] px-3 py-2.5 text-xs text-[#454436]">
                     Menunggu persetujuan Desainer ({design.designer_name}) · Kode:{' '}
-                    <code className="font-mono font-bold text-[#ff5b46]">
+                    <code className="font-mono font-bold text-[#C47457]">
                       {myPending.watermark_code}
                     </code>
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    <p className="text-[11px] font-medium text-[#5a5a5a]">
-                      <Lock className="mr-1 inline h-3 w-3 text-[#ff5b46]" />
+                    <p className="text-[11px] font-medium text-[#605F4B]">
+                      <Lock className="mr-1 inline h-3 w-3 text-[#C47457]" />
                       Berkas teknis penuh terkunci.
                       {myRejected && ' (Permintaan sebelumnya ditolak)'}
                     </p>

@@ -40,11 +40,11 @@ interface Props {
 }
 
 const VERIF_BADGE: Record<VerificationStatus, string> = {
-  SAH: 'bg-[#ecfdf5] text-[#065f46] border-[#059669]',
-  TERVERIFIKASI_BERTAHAP: 'bg-[#fef7e6] text-[#1a1a1a] border-[#d97706]',
-  MENUNGGU_VERIFIKASI: 'bg-[#f6f5f2] text-[#1a1a1a] border-[#1a1a1a]',
-  REVISI: 'bg-[#fff2ef] text-[#1a1a1a] border-[#ff5b46]',
-  DITOLAK: 'bg-[#1a1a1a] text-[#ff5b46] border-[#1a1a1a]',
+  SAH: 'bg-[#ECEDE5] text-[#454436] border-[#5B634B]',
+  TERVERIFIKASI_BERTAHAP: 'bg-[#F7EFE1] text-[#454436] border-[#B68036]',
+  MENUNGGU_VERIFIKASI: 'bg-[#F3ECDF] text-[#454436] border-[#605F4B]',
+  REVISI: 'bg-[#F6E6DF] text-[#454436] border-[#C47457]',
+  DITOLAK: 'bg-[#605F4B] text-[#C47457] border-[#605F4B]',
 };
 
 export const BatchesAndLegalityView: React.FC<Props> = ({
@@ -252,8 +252,8 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
               onClick={() => setSubtab(tabKey)}
               className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold transition ${
                 subtab === tabKey
-                  ? 'bg-[#1a1a1a] text-white shadow-[2px_2px_0_#ff5b46]'
-                  : 'text-[#5a5a5a] hover:bg-[#fff2ef] hover:text-[#1a1a1a]'
+                  ? 'bg-[#605F4B] text-[#F9F4EA] shadow-[2px_2px_0_#C47457]'
+                  : 'text-[#605F4B] hover:bg-[#F6E6DF] hover:text-[#454436]'
               }`}
             >
               {tabKey === 'list'
@@ -273,14 +273,14 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
             className={
               canVerifyMaterialBatch(user)
                 ? 'sketch-card-dark flex items-start gap-3 p-4 text-xs'
-                : 'sketch-card-flat flex items-start gap-3 p-4 text-xs text-[#272727]'
+                : 'sketch-card-flat flex items-start gap-3 p-4 text-xs text-[#605F4B]'
             }
           >
             <span
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-[1.5px] ${
                 canVerifyMaterialBatch(user)
-                  ? 'border-[#ff5b46] bg-[#ff5b46] text-white'
-                  : 'border-[#1a1a1a] bg-[#f6f5f2] text-[#1a1a1a]'
+                  ? 'border-[#C47457] bg-[#C47457] text-[#F9F4EA]'
+                  : 'border-[#605F4B] bg-[#F3ECDF] text-[#454436]'
               }`}
             >
               {canVerifyMaterialBatch(user) ? (
@@ -292,18 +292,18 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
             <div className="leading-relaxed">
               {canVerifyMaterialBatch(user) ? (
                 <>
-                  <p className="font-mono text-[10px] font-bold tracking-[0.16em] text-[#ff5b46] uppercase">
+                  <p className="font-mono text-[10px] font-bold tracking-[0.16em] text-[#C47457] uppercase">
                     OTORITAS VERIFIKASI RESMI
                   </p>
-                  <p className="mt-0.5 text-white/90">
+                  <p className="mt-0.5 text-[#F9F4EA]/90">
                     <strong>{user.name}</strong> berwenang meninjau dokumen asal bahan dan
-                    menetapkan status <strong className="text-[#ff5b46]">SAH</strong>,{' '}
+                    menetapkan status <strong className="text-[#C47457]">SAH</strong>,{' '}
                     <strong>REVISI</strong>, atau <strong>DITOLAK</strong>.
                   </p>
                 </>
               ) : (
                 <>
-                  <strong className="text-[#1a1a1a]">Status Legalitas Bahan:</strong> Pengesahan
+                  <strong className="text-[#454436]">Status Legalitas Bahan:</strong> Pengesahan
                   status <strong>SAH</strong> hanya dilakukan oleh Lembaga Verifikasi resmi.
                 </>
               )}
@@ -328,30 +328,30 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
           {/* Create Batch Form */}
           {showNewForm && (
             <form onSubmit={(e) => handleCreateBatch(e)} className="sketch-card space-y-4 p-5">
-              <div className="flex items-center justify-between border-b border-dashed border-[#1a1a1a]/25 pb-3">
+              <div className="flex items-center justify-between border-b border-dashed border-[#605F4B]/25 pb-3">
                 <div>
                   <p className="editorial-kicker">REGISTRASI BATCH &amp; HASH SHA-256</p>
-                  <h3 className="font-display text-base font-bold text-[#1a1a1a]">
+                  <h3 className="font-display text-base font-bold text-[#454436]">
                     Catat Batch Bahan Baku Baru
                   </h3>
                 </div>
                 {isOffline && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#1a1a1a] bg-[#fff2ef] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a]">
-                    <CloudOff className="h-3 w-3 text-[#ff5b46]" /> Hash Offline Aktif
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#605F4B] bg-[#F6E6DF] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#454436]">
+                    <CloudOff className="h-3 w-3 text-[#C47457]" /> Hash Offline Aktif
                   </span>
                 )}
               </div>
 
               {duplicateAlert && (
-                <div className="flex items-start gap-2 rounded-xl border-[1.5px] border-[#ff5b46] bg-[#fff2ef] p-3 text-xs font-semibold text-[#1a1a1a]">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff5b46]" />
+                <div className="flex items-start gap-2 rounded-xl border-[1.5px] border-[#C47457] bg-[#F6E6DF] p-3 text-xs font-semibold text-[#454436]">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C47457]" />
                   <span>{duplicateAlert}</span>
                 </div>
               )}
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Pemasok Bahan
                   </span>
                   <select
@@ -368,7 +368,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                 </label>
 
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Bengkel Penerima
                   </span>
                   <select
@@ -385,7 +385,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                 </label>
 
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Jenis Bahan Kayu / Rotan
                   </span>
                   <input
@@ -398,7 +398,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                 </label>
 
                 <label className="block text-xs">
-                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <span className="font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Volume Batch (m³)
                   </span>
                   <input
@@ -415,7 +415,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
 
               <div className="sketch-card-paper space-y-2.5 p-3.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-[#1a1a1a]">
+                  <span className="font-bold text-[#454436]">
                     Unggah Foto / PDF Dokumen SVLK atau Nota Angkutan
                   </span>
                   <label className="btn-outline cursor-pointer px-3 py-1.5 text-[11px]">
@@ -436,18 +436,18 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                   className="sketch-input px-3 py-2 text-xs"
                 />
                 {previewHash && (
-                  <p className="truncate font-mono text-[10px] font-bold text-[#059669]">
+                  <p className="truncate font-mono text-[10px] font-bold text-[#5B634B]">
                     SHA-256 terhitung: {previewHash}
                   </p>
                 )}
               </div>
 
-              <label className="flex items-start gap-2.5 rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#fef7e6] p-3 text-xs text-[#1a1a1a]">
+              <label className="flex items-start gap-2.5 rounded-xl border-[1.5px] border-[#605F4B] bg-[#F7EFE1] p-3 text-xs text-[#454436]">
                 <input
                   type="checkbox"
                   checked={isPartialDoc}
                   onChange={(e) => setIsPartialDoc(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#ff5b46]"
+                  className="mt-0.5 h-4 w-4 accent-[#C47457]"
                 />
                 <span>
                   <strong>Dokumen Parsial (Pemasok Kecil dalam Pembinaan Dinas):</strong> Sistem
@@ -482,7 +482,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-sm font-bold text-[#1a1a1a]">
+                      <span className="font-mono text-sm font-bold text-[#454436]">
                         {b.batch_code}
                       </span>
                       <span
@@ -493,26 +493,26 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                         {b.verification_status.replace('_', ' ')}
                       </span>
                       {b.supplier_scale === 'KECIL' && (
-                        <span className="rounded-full border border-[#d97706] bg-[#fef7e6] px-2 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a]">
+                        <span className="rounded-full border border-[#B68036] bg-[#F7EFE1] px-2 py-0.5 font-mono text-[10px] font-bold text-[#454436]">
                           Pemasok Kecil
                         </span>
                       )}
                       {b.sync_status === 'PENDING' && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#1a1a1a] bg-[#fff2ef] px-2 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a]">
-                          <CloudOff className="h-3 w-3 text-[#ff5b46]" /> Pending Sync
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#605F4B] bg-[#F6E6DF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#454436]">
+                          <CloudOff className="h-3 w-3 text-[#C47457]" /> Pending Sync
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 font-display text-sm font-bold text-[#1a1a1a]">
+                    <p className="mt-1.5 font-display text-sm font-bold text-[#454436]">
                       {b.material_type} ({b.volume_m3} m³)
                     </p>
-                    <p className="text-xs text-[#5a5a5a]">
-                      Pemasok: <strong className="text-[#1a1a1a]">{b.supplier_name}</strong> →{' '}
+                    <p className="text-xs text-[#605F4B]">
+                      Pemasok: <strong className="text-[#454436]">{b.supplier_name}</strong> →{' '}
                       {b.workshop_name} ({b.location})
                     </p>
                   </div>
-                  <div className="text-right text-[11px] text-[#6b6b6b]">
-                    <p className="font-mono font-bold text-[#1a1a1a]">{b.doc_filename}</p>
+                  <div className="text-right text-[11px] text-[#7B7865]">
+                    <p className="font-mono font-bold text-[#454436]">{b.doc_filename}</p>
                     <p>{b.created_at.slice(0, 10)}</p>
                     {b.doc_file_url && (
                       <button
@@ -527,15 +527,15 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                 </div>
 
                 {/* SHA-256 Hash Fingerprint */}
-                <div className="mt-3 flex items-center gap-2 rounded-xl border border-dashed border-[#1a1a1a]/30 bg-[#f6f5f2] px-3 py-2 font-mono text-[11px] text-[#272727]">
-                  <Fingerprint className="h-4 w-4 shrink-0 text-[#ff5b46]" />
+                <div className="mt-3 flex items-center gap-2 rounded-xl border border-dashed border-[#605F4B]/30 bg-[#F3ECDF] px-3 py-2 font-mono text-[11px] text-[#605F4B]">
+                  <Fingerprint className="h-4 w-4 shrink-0 text-[#C47457]" />
                   <span className="truncate">SHA-256: {b.doc_sha256_hash}</span>
                 </div>
 
                 {b.verifier_notes && (
-                  <p className="mt-2.5 text-xs text-[#272727]">
+                  <p className="mt-2.5 text-xs text-[#605F4B]">
                     <strong>Catatan:</strong> {b.verifier_notes}
-                    {b.verified_by && <span className="text-[#6b6b6b]"> — {b.verified_by}</span>}
+                    {b.verified_by && <span className="text-[#7B7865]"> — {b.verified_by}</span>}
                   </p>
                 )}
 
@@ -543,8 +543,8 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                 {canCreateMaterialBatch(user) &&
                   (b.verification_status === 'REVISI' ||
                     b.verification_status === 'TERVERIFIKASI_BERTAHAP') && (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#fef7e6] px-3 py-2.5 text-xs">
-                      <span className="font-medium text-[#1a1a1a]">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#605F4B] bg-[#F7EFE1] px-3 py-2.5 text-xs">
+                      <span className="font-medium text-[#454436]">
                         {b.verification_status === 'REVISI'
                           ? 'Lembaga Verifikasi meminta perbaikan dokumen:'
                           : 'Lengkapi dokumen agar masuk antrean pengesahan SAH:'}
@@ -565,7 +565,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                 {canVerifyMaterialBatch(user) &&
                   b.verification_status !== 'SAH' &&
                   b.verification_status !== 'DITOLAK' && (
-                    <div className="mt-3 border-t border-dashed border-[#1a1a1a]/25 pt-3">
+                    <div className="mt-3 border-t border-dashed border-[#605F4B]/25 pt-3">
                       <div className="space-y-2.5">
                         <input
                           value={verifierNoteMap[b.id] ?? ''}
@@ -609,24 +609,24 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
           {/* Immutable Verification History */}
           {verifications.length > 0 && (
             <div className="sketch-card-flat overflow-hidden">
-              <div className="flex items-center gap-2 border-b-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] px-4 py-3">
-                <FileCheck2 className="h-4 w-4 text-[#ff5b46]" />
-                <h3 className="font-display text-sm font-bold text-[#1a1a1a]">
+              <div className="flex items-center gap-2 border-b-[1.5px] border-[#605F4B] bg-[#F3ECDF] px-4 py-3">
+                <FileCheck2 className="h-4 w-4 text-[#C47457]" />
+                <h3 className="font-display text-sm font-bold text-[#454436]">
                   Catatan Keputusan Resmi Lembaga Verifikasi ({verifications.length})
                 </h3>
               </div>
-              <div className="divide-y divide-dashed divide-[#1a1a1a]/20 px-4 text-xs">
+              <div className="divide-y divide-dashed divide-[#605F4B]/20 px-4 text-xs">
                 {verifications.map((v) => (
                   <div key={v.id} className="flex items-start justify-between gap-2 py-3">
                     <div>
-                      <p className="font-bold text-[#1a1a1a]">
-                        <span className="font-mono text-[#ff5b46]">{v.batch_code}</span> →{' '}
+                      <p className="font-bold text-[#454436]">
+                        <span className="font-mono text-[#C47457]">{v.batch_code}</span> →{' '}
                         {v.decision}
                       </p>
-                      <p className="mt-0.5 text-[#5a5a5a]">{v.notes}</p>
-                      <p className="font-mono text-[10px] text-[#6b6b6b]">{v.verifier_name}</p>
+                      <p className="mt-0.5 text-[#605F4B]">{v.notes}</p>
+                      <p className="font-mono text-[10px] text-[#7B7865]">{v.verifier_name}</p>
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] text-[#6b6b6b]">
+                    <span className="shrink-0 font-mono text-[10px] text-[#7B7865]">
                       {v.verified_at.slice(0, 10)}
                     </span>
                   </div>
@@ -642,15 +642,15 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
         <div className="space-y-4">
           <div className="sketch-card flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
             <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#fff2ef] text-[#ff5b46]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#605F4B] bg-[#F6E6DF] text-[#C47457]">
                 <HeartHandshake className="h-5 w-5" />
               </span>
               <div>
                 <p className="editorial-kicker">PENDAMPINGAN INKLUSIF PEMASOK KECIL</p>
-                <p className="mt-0.5 leading-relaxed text-[#5a5a5a]">
+                <p className="mt-0.5 leading-relaxed text-[#605F4B]">
                   Pemasok kecil yang sedang melengkapi dokumen legalitas tetap dapat memasok selama
                   masa tenggang melalui pendampingan{' '}
-                  <strong className="text-[#1a1a1a]">Klinik Dokumen Dinas</strong>.
+                  <strong className="text-[#454436]">Klinik Dokumen Dinas</strong>.
                 </p>
               </div>
             </div>
@@ -666,12 +666,12 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
 
           {showNewSupplierForm && (user.role === 'DINAS' || user.role === 'ADMIN') && (
             <form onSubmit={handleCreateSupplier} className="sketch-card space-y-4 p-5">
-              <h3 className="font-display text-base font-bold text-[#1a1a1a]">
+              <h3 className="font-display text-base font-bold text-[#454436]">
                 Pendaftaran Pemasok Kecil ke Program Pembinaan Dinas
               </h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Nama Pemasok / Kelompok Tani
                   </label>
                   <input
@@ -683,7 +683,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Wilayah Sentra
                   </label>
                   <select
@@ -697,7 +697,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Fokus Bahan Baku
                   </label>
                   <input
@@ -709,7 +709,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Masa Tenggang Hingga
                   </label>
                   <input
@@ -720,7 +720,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+                  <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                     Jadwal Klinik Berikutnya
                   </label>
                   <input
@@ -751,20 +751,20 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-display text-base font-bold text-[#1a1a1a]">{sup.name}</h3>
-                    <span className="rounded-full border border-[#1a1a1a] bg-[#f6f5f2] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase">
+                    <h3 className="font-display text-base font-bold text-[#454436]">{sup.name}</h3>
+                    <span className="rounded-full border border-[#605F4B] bg-[#F3ECDF] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase">
                       Pemasok {sup.scale}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-[#6b6b6b]">
+                  <p className="mt-0.5 text-xs text-[#7B7865]">
                     {sup.location} · {sup.material_focus}
                   </p>
                 </div>
                 <span
                   className={`rounded-full border-[1.5px] px-3 py-0.5 font-mono text-[10px] font-bold uppercase ${
                     sup.coaching_status === 'LENGKAP'
-                      ? 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
-                      : 'border-[#ff5b46] bg-[#fff2ef] text-[#1a1a1a]'
+                      ? 'border-[#5B634B] bg-[#ECEDE5] text-[#454436]'
+                      : 'border-[#C47457] bg-[#F6E6DF] text-[#454436]'
                   }`}
                 >
                   {sup.coaching_status === 'LENGKAP' ? 'Dokumen Lengkap' : 'Masa Pembinaan Dinas'}
@@ -772,11 +772,11 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
               </div>
 
               {sup.grace_period_until && (
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#1a1a1a]/30 bg-[#fef7e6] px-3 py-2 text-xs text-[#1a1a1a]">
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#605F4B]/30 bg-[#F7EFE1] px-3 py-2 text-xs text-[#454436]">
                   <p>
                     Masa tenggang hingga: <strong className="font-mono">{sup.grace_period_until}</strong>{' '}
                     · Jadwal Klinik:{' '}
-                    <strong className="font-mono text-[#ff5b46]">{sup.next_clinic_date ?? '-'}</strong>
+                    <strong className="font-mono text-[#C47457]">{sup.next_clinic_date ?? '-'}</strong>
                   </p>
                   {(user.role === 'DINAS' || user.role === 'ADMIN') && (
                     <button
@@ -796,7 +796,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
               {editingClinicId === sup.id && (
                 <div className="sketch-card-paper mt-2.5 grid gap-2.5 p-3 text-xs sm:grid-cols-3">
                   <div>
-                    <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
+                    <label className="font-mono text-[10px] font-bold text-[#454436] uppercase">
                       Masa Tenggang
                     </label>
                     <input
@@ -807,7 +807,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                     />
                   </div>
                   <div>
-                    <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
+                    <label className="font-mono text-[10px] font-bold text-[#454436] uppercase">
                       Jadwal Klinik
                     </label>
                     <input
@@ -835,11 +835,11 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
               )}
 
               <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border-[1.5px] border-[#059669] bg-[#ecfdf5] p-3 text-xs">
-                  <p className="font-display font-bold text-[#065f46]">
+                <div className="rounded-xl border-[1.5px] border-[#5B634B] bg-[#ECEDE5] p-3 text-xs">
+                  <p className="font-display font-bold text-[#454436]">
                     Dokumen Terpenuhi ({sup.docs_completed.length})
                   </p>
-                  <ul className="mt-1.5 space-y-1 text-[#065f46]">
+                  <ul className="mt-1.5 space-y-1 text-[#454436]">
                     {sup.docs_completed.map((d) => (
                       <li key={d} className="flex items-center gap-1.5">
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> {d}
@@ -848,16 +848,16 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                   </ul>
                 </div>
 
-                <div className="rounded-xl border-[1.5px] border-[#1a1a1a] bg-[#f6f5f2] p-3 text-xs">
-                  <p className="font-display font-bold text-[#1a1a1a]">
+                <div className="rounded-xl border-[1.5px] border-[#605F4B] bg-[#F3ECDF] p-3 text-xs">
+                  <p className="font-display font-bold text-[#454436]">
                     Pendampingan Dokumen Tersisa ({sup.docs_missing.length})
                   </p>
                   {sup.docs_missing.length === 0 ? (
-                    <p className="mt-1.5 font-semibold text-[#059669]">
+                    <p className="mt-1.5 font-semibold text-[#5B634B]">
                       Seluruh dokumen legalitas sudah lengkap!
                     </p>
                   ) : (
-                    <ul className="mt-2 space-y-2 text-[#272727]">
+                    <ul className="mt-2 space-y-2 text-[#605F4B]">
                       {sup.docs_missing.map((d) => (
                         <li key={d} className="flex items-center justify-between gap-2">
                           <span>• {d}</span>
@@ -882,29 +882,29 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
 
       {/* Document Preview Modal (US-08) */}
       {previewDocBatch && previewDocBatch.doc_file_url && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#454436]/65 p-4 backdrop-blur-xs">
           <div className="sketch-card w-full max-w-2xl overflow-hidden">
-            <div className="flex items-center justify-between border-b-[1.5px] border-[#1a1a1a] bg-[#1a1a1a] px-4 py-3.5 text-white">
+            <div className="flex items-center justify-between border-b-[1.5px] border-[#605F4B] bg-[#605F4B] px-4 py-3.5 text-[#F9F4EA]">
               <div>
                 <h3 className="font-display text-sm font-bold">
                   Dokumen Legalitas —{' '}
-                  <span className="text-[#ff5b46]">{previewDocBatch.batch_code}</span>
+                  <span className="text-[#C47457]">{previewDocBatch.batch_code}</span>
                 </h3>
-                <p className="font-mono text-[11px] text-white/70">
+                <p className="font-mono text-[11px] text-[#F9F4EA]/70">
                   {previewDocBatch.doc_filename}
                 </p>
               </div>
               <button
                 onClick={() => setPreviewDocBatch(null)}
-                className="rounded-full border border-white/25 p-1 text-white transition hover:border-[#ff5b46] hover:bg-[#ff5b46]"
+                className="rounded-full border border-[#CDAD85]/25 p-1 text-[#F9F4EA] transition hover:border-[#C47457] hover:bg-[#C47457]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="max-h-[70vh] overflow-auto bg-[#f6f5f2] p-4 text-center">
+            <div className="max-h-[70vh] overflow-auto bg-[#F3ECDF] p-4 text-center">
               {previewDocBatch.doc_file_url.toLowerCase().endsWith('.pdf') ? (
                 <div className="space-y-3 py-6">
-                  <p className="text-xs text-[#5a5a5a]">
+                  <p className="text-xs text-[#605F4B]">
                     Berkas berformat PDF siap diperiksa pada tab baru.
                   </p>
                   <a
@@ -920,11 +920,11 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                 <img
                   src={previewDocBatch.doc_file_url}
                   alt={previewDocBatch.doc_filename}
-                  className="mx-auto max-h-[60vh] rounded-xl border-[1.5px] border-[#1a1a1a] object-contain"
+                  className="mx-auto max-h-[60vh] rounded-xl border-[1.5px] border-[#605F4B] object-contain"
                 />
               )}
             </div>
-            <div className="border-t-[1.5px] border-[#1a1a1a] bg-white px-4 py-2.5 font-mono text-[10px] text-[#5a5a5a]">
+            <div className="border-t-[1.5px] border-[#605F4B] bg-[#FFFDF9] px-4 py-2.5 font-mono text-[10px] text-[#605F4B]">
               SHA-256: {previewDocBatch.doc_sha256_hash}
             </div>
           </div>

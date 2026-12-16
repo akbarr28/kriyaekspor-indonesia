@@ -137,28 +137,28 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
       {/* Summary Strip */}
       <div className="grid grid-cols-3 gap-3">
         <div className="sketch-card p-3.5">
-          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#7B7865] uppercase">
             Bengkel Aktif
           </p>
-          <p className="mt-1 font-display text-2xl font-bold text-[#1a1a1a]">
+          <p className="mt-1 font-display text-2xl font-bold text-[#454436]">
             {activeCount}/{filteredWorkshops.length}
           </p>
         </div>
         <div className="sketch-card p-3.5">
-          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#7B7865] uppercase">
             Kapasitas / Mgg
           </p>
-          <p className="mt-1 font-display text-2xl font-bold text-[#1a1a1a]">
-            {totalWeeklyCap} <span className="text-xs font-medium text-[#6b6b6b]">unit</span>
+          <p className="mt-1 font-display text-2xl font-bold text-[#454436]">
+            {totalWeeklyCap} <span className="text-xs font-medium text-[#7B7865]">unit</span>
           </p>
         </div>
         <div className="sketch-card p-3.5">
-          <p className="font-mono text-[10px] font-bold tracking-wider text-[#6b6b6b] uppercase">
+          <p className="font-mono text-[10px] font-bold tracking-wider text-[#7B7865] uppercase">
             Sisa Slot
           </p>
-          <p className="mt-1 font-display text-2xl font-bold text-[#ff5b46]">
+          <p className="mt-1 font-display text-2xl font-bold text-[#C47457]">
             {Math.max(0, totalWeeklyCap - totalUsedCap)}{' '}
-            <span className="text-xs font-medium text-[#6b6b6b]">unit</span>
+            <span className="text-xs font-medium text-[#7B7865]">unit</span>
           </p>
         </div>
       </div>
@@ -172,8 +172,8 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
               onClick={() => setLocFilter(loc)}
               className={`rounded-full border-[1.5px] px-3 py-1 text-xs font-bold transition ${
                 locFilter === loc
-                  ? 'border-[#1a1a1a] bg-[#1a1a1a] text-white'
-                  : 'border-[#1a1a1a]/25 bg-white text-[#272727] hover:border-[#1a1a1a]'
+                  ? 'border-[#605F4B] bg-[#605F4B] text-[#F9F4EA]'
+                  : 'border-[#605F4B]/25 bg-[#FFFDF9] text-[#605F4B] hover:border-[#605F4B]'
               }`}
             >
               {loc === 'ALL' ? 'Semua Sentra' : loc}
@@ -183,7 +183,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
 
         <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
           <div className="relative flex-1 sm:w-56">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6b6b6b]" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#7B7865]" />
             <input
               type="text"
               value={searchQuery}
@@ -208,7 +208,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
       </div>
 
       {formError && (
-        <div className="rounded-xl border-[1.5px] border-[#ff5b46] bg-[#fff2ef] px-3.5 py-2.5 text-xs font-semibold text-[#1a1a1a]">
+        <div className="rounded-xl border-[1.5px] border-[#C47457] bg-[#F6E6DF] px-3.5 py-2.5 text-xs font-semibold text-[#454436]">
           {formError}
         </div>
       )}
@@ -218,13 +218,13 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
         <form onSubmit={handleCreate} className="sketch-card space-y-4 p-5">
           <div>
             <p className="editorial-kicker">REGISTRASI BENGKEL SENTRA</p>
-            <h3 className="font-display text-base font-bold text-[#1a1a1a]">
+            <h3 className="font-display text-base font-bold text-[#454436]">
               Daftarkan Bengkel Baru
             </h3>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Nama Bengkel
               </label>
               <input
@@ -236,7 +236,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
               />
             </div>
             <div>
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Nama Pemilik
               </label>
               <input
@@ -248,7 +248,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
               />
             </div>
             <div>
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Wilayah Sentra
               </label>
               <select
@@ -266,7 +266,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
               </select>
             </div>
             <div>
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Kapasitas Mingguan (Unit)
               </label>
               <input
@@ -281,7 +281,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#1a1a1a] uppercase">
+              <label className="block font-mono text-[10px] font-bold tracking-wider text-[#454436] uppercase">
                 Spesialisasi Produk &amp; Bahan
               </label>
               <input
@@ -326,42 +326,42 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
           return (
             <div
               key={w.id}
-              className={`rounded-[14px] border-[1.5px] border-[#1a1a1a] bg-white p-4 ${
-                isMine ? 'shadow-[4px_4px_0_#ff5b46]' : 'shadow-[3px_3px_0_#1a1a1a]'
+              className={`rounded-[14px] border-[1.5px] border-[#605F4B] bg-[#FFFDF9] p-4 ${
+                isMine ? 'shadow-[4px_4px_0_#C47457]' : 'shadow-[3px_3px_0_#CDAD85]'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {isMine && (
-                      <span className="rounded-full border border-[#1a1a1a] bg-[#ff5b46] px-2.5 py-0.5 font-mono text-[10px] font-bold text-white uppercase">
+                      <span className="rounded-full border border-[#605F4B] bg-[#C47457] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#F9F4EA] uppercase">
                         Bengkel Anda
                       </span>
                     )}
-                    <span className="rounded-full border border-[#1a1a1a]/30 bg-[#f6f5f2] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
+                    <span className="rounded-full border border-[#605F4B]/30 bg-[#F3ECDF] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#454436] uppercase">
                       {w.location}
                     </span>
                     <span
                       className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
                         w.is_active_30d
-                          ? 'border-[#059669] bg-[#ecfdf5] text-[#065f46]'
-                          : 'border-[#1a1a1a]/30 bg-[#f6f5f2] text-[#6b6b6b]'
+                          ? 'border-[#5B634B] bg-[#ECEDE5] text-[#454436]'
+                          : 'border-[#605F4B]/30 bg-[#F3ECDF] text-[#7B7865]'
                       }`}
                     >
                       {w.is_active_30d ? 'Aktif' : 'Non-Aktif'}
                     </span>
                     {w.sync_status === 'PENDING' && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full border border-[#1a1a1a] bg-[#fff2ef] px-2 py-0.5 font-mono text-[10px] font-bold text-[#1a1a1a]">
-                        <CloudOff className="h-2.5 w-2.5 text-[#ff5b46]" /> Offline
+                      <span className="inline-flex items-center gap-0.5 rounded-full border border-[#605F4B] bg-[#F6E6DF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#454436]">
+                        <CloudOff className="h-2.5 w-2.5 text-[#C47457]" /> Offline
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-2 flex items-center gap-1.5 font-display text-base font-bold text-[#1a1a1a]">
-                    <Building2 className="h-4 w-4 text-[#ff5b46]" />
+                  <h3 className="mt-2 flex items-center gap-1.5 font-display text-base font-bold text-[#454436]">
+                    <Building2 className="h-4 w-4 text-[#C47457]" />
                     {w.name}
                   </h3>
-                  <p className="text-xs text-[#5a5a5a]">
-                    Pemilik: <strong className="text-[#1a1a1a]">{w.owner_name}</strong> ·{' '}
+                  <p className="text-xs text-[#605F4B]">
+                    Pemilik: <strong className="text-[#454436]">{w.owner_name}</strong> ·{' '}
                     {w.specialty}
                   </p>
                 </div>
@@ -376,29 +376,29 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
               </div>
 
               {!isEditing ? (
-                <div className="mt-3.5 border-t border-dashed border-[#1a1a1a]/20 pt-3">
+                <div className="mt-3.5 border-t border-dashed border-[#605F4B]/20 pt-3">
                   <div className="flex justify-between text-xs">
-                    <span className="text-[#5a5a5a]">Utilisasi Mingguan</span>
-                    <span className="font-mono font-bold text-[#1a1a1a]">
+                    <span className="text-[#605F4B]">Utilisasi Mingguan</span>
+                    <span className="font-mono font-bold text-[#454436]">
                       {w.used_capacity_units}/{w.weekly_capacity_units} unit ({utilPct}%)
                     </span>
                   </div>
-                  <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full border border-[#1a1a1a] bg-[#f6f5f2]">
+                  <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full border border-[#605F4B] bg-[#F3ECDF]">
                     <div
                       className={`h-full transition-all ${
                         utilPct >= 90
-                          ? 'bg-[#ff5b46]'
+                          ? 'bg-[#C47457]'
                           : utilPct >= 75
-                          ? 'bg-[#d97706]'
-                          : 'bg-[#1a1a1a]'
+                          ? 'bg-[#B68036]'
+                          : 'bg-[#605F4B]'
                       }`}
                       style={{ width: `${Math.min(100, utilPct)}%` }}
                     />
                   </div>
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#5a5a5a]">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#605F4B]">
                     <span>
                       Sisa slot:{' '}
-                      <strong className="font-mono text-[#1a1a1a]">
+                      <strong className="font-mono text-[#454436]">
                         {Math.max(0, w.weekly_capacity_units - w.used_capacity_units)} unit/mgg
                       </strong>
                     </span>
@@ -409,7 +409,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                 <div className="sketch-card-paper mt-3 space-y-2.5 p-3">
                   <div className="grid gap-2 sm:grid-cols-2">
                     <div>
-                      <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
+                      <label className="font-mono text-[10px] font-bold text-[#454436] uppercase">
                         Nama Bengkel
                       </label>
                       <input
@@ -419,7 +419,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                       />
                     </div>
                     <div>
-                      <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
+                      <label className="font-mono text-[10px] font-bold text-[#454436] uppercase">
                         Pemilik
                       </label>
                       <input
@@ -429,7 +429,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
+                      <label className="font-mono text-[10px] font-bold text-[#454436] uppercase">
                         Spesialisasi
                       </label>
                       <input
@@ -439,7 +439,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                       />
                     </div>
                     <div>
-                      <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
+                      <label className="font-mono text-[10px] font-bold text-[#454436] uppercase">
                         Kapasitas/Minggu
                       </label>
                       <input
@@ -456,7 +456,7 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                       />
                     </div>
                     <div>
-                      <label className="font-mono text-[10px] font-bold text-[#1a1a1a] uppercase">
+                      <label className="font-mono text-[10px] font-bold text-[#454436] uppercase">
                         Terpakai (Unit)
                       </label>
                       <input
@@ -473,14 +473,14 @@ export const WorkshopsSection: React.FC<Props> = ({ user, isOffline, onNotify })
                       />
                     </div>
                   </div>
-                  <label className="flex items-center gap-2 text-xs font-semibold text-[#1a1a1a]">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-[#454436]">
                     <input
                       type="checkbox"
                       checked={editForm.is_active_30d}
                       onChange={(e) =>
                         setEditForm({ ...editForm, is_active_30d: e.target.checked })
                       }
-                      className="h-4 w-4 accent-[#ff5b46]"
+                      className="h-4 w-4 accent-[#C47457]"
                     />
                     Status Bengkel Aktif
                   </label>
