@@ -4,6 +4,15 @@ import cors from 'cors';
 import { initSchema, recordServerAudit, sqlite } from './db';
 import { seedServerDatabaseIfEmpty } from './seed';
 import { computeFileSha256, uploadMiddleware, UPLOADS_ROOT } from './upload';
+import {
+  type AuthenticatedRequest,
+  type AuthUser,
+  handleGetMe,
+  handleLogin,
+  handleLogout,
+  requireAuth,
+  requireRole,
+} from './auth';
 
 initSchema();
 seedServerDatabaseIfEmpty();
@@ -14,63 +23,39 @@ const PORT = Number(process.env.PORT || 4000);
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
-// Static serving for public uploads (thumbnails, docs, qc photos).
-// Restricted design blueprints will be gated via RBAC endpoint in Tahap 3.
-app.use('/uploads', express.static(UPLOADS_ROOT));
+// Public non-restricted uploads (docs, qc photos, thumbnails).
+// Blueprints directory is NOT served statically here so Tier-2 IP remains protected.
+app.use('/uploads/docs', express.static(path.join(UPLOADS_ROOT, 'docs')));
+app.use('/uploads/qc', express.static(path.join(UPLOADS_ROOT, 'qc')));
+app.use('/uploads/thumbnails', express.static(path.join(UPLOADS_ROOT, 'thumbnails')));
 
-interface AuthUser {
-  id: string;
-  email: string;
-  name: string;
-  title: string;
-  organization: string;
-  role: string;
-  location: string;
-  workshop_id: string | null;
-  supplier_id: string | null;
-  avatar_initials: string;
-}
+export function mapSnapshotForUser(user: AuthUser) {
+  const workshops = (
+    sqlite.prepare('SELECT * FROM workshops ORDER BY name ASC').all() as Record<string, unknown>[]
+  ).map((w) => ({
+    ...w,
+    is_active_30d: Boolean(w.is_active_30d),
+    has_new_buyer_12m: Boolean(w.has_new_buyer_12m),
+    sync_status: 'SYNCED',
+  }));
 
-function getRequestUser(req: Request): AuthUser | null {
-  const authHeader = req.headers.authorization;
-  if (authHeader?.startsWith('Bearer ')) {
-    const token = authHeader.slice(7).trim();
-    const session = sqlite
-      .prepare('SELECT user_id FROM sessions WHERE token = ? AND expires_at > ?')
-      .get(token, new Date().toISOString()) as { user_id: string } | undefined;
-    if (session) {
-      const user = sqlite
-        .prepare(
-          'SELECT id, email, name, title, organization, role, location, workshop_id, supplier_id, avatar_initials FROM users WHERE id = ?'
-        )
-        .get(session.user_id) as AuthUser | undefined;
-      if (user) return user;
-    }
-  }
-  const fallbackUserId = req.headers['x-user-id'];
-  if (typeof fallbackUserId === 'string' && fallbackUserId) {
-    const user = sqlite
-      .prepare(
-        'SELECT id, email, name, title, organization, role, location, workshop_id, supplier_id, avatar_initials FROM users WHERE id = ?'
-      )
-      .get(fallbackUserId) as AuthUser | undefined;
-    if (user) return user;
-  }
-  return null;
-}
+  const rawGrants = sqlite
+    .prepare('SELECT * FROM design_access_grants ORDER BY created_at DESC')
+    .all() as Record<string, unknown>[];
 
-function mapSnapshotForUser(user: AuthUser | null) {
-  const workshops = (sqlite.prepare('SELECT * FROM workshops ORDER BY name ASC').all() as Record<string, unknown>[]).map(
-    (w) => ({
-      ...w,
-      is_active_30d: Boolean(w.is_active_30d),
-      has_new_buyer_12m: Boolean(w.has_new_buyer_12m),
-      sync_status: 'SYNCED',
-    })
-  );
+  // TIER 2 IP ISOLATION AT SERVER LEVEL:
+  // Strip blueprint_specs.secret_notes & blueprint_url for restricted designs when user has no approved grant
+  const designs = (
+    sqlite.prepare('SELECT * FROM designs ORDER BY created_at DESC').all() as Record<string, unknown>[]
+  ).map((d) => {
+    const isOwner = user.role === 'DESAINER' && d.designer_id === user.id;
+    const isOpen = d.access_level === 'OPEN';
+    const hasApprovedGrant = rawGrants.some(
+      (g) => g.design_id === d.id && g.requester_id === user.id && g.status === 'APPROVED'
+    );
+    const fullSpecs = JSON.parse(String(d.blueprint_specs_json || '{}'));
 
-  const designs = (sqlite.prepare('SELECT * FROM designs ORDER BY created_at DESC').all() as Record<string, unknown>[]).map(
-    (d) => ({
+    return {
       id: d.id,
       designer_id: d.designer_id,
       designer_name: d.designer_name,
@@ -81,34 +66,46 @@ function mapSnapshotForUser(user: AuthUser | null) {
       dimensions_public: d.dimensions_public,
       access_level: d.access_level,
       thumbnail_url: d.thumbnail_url ?? undefined,
-      blueprint_url: d.blueprint_url ?? undefined,
-      blueprint_specs: JSON.parse(String(d.blueprint_specs_json || '{}')),
+      blueprint_url: isOwner || isOpen || hasApprovedGrant ? (d.blueprint_url ?? undefined) : undefined,
+      blueprint_specs:
+        isOwner || isOpen || hasApprovedGrant
+          ? fullSpecs
+          : {
+              wood_grade: 'Terkunci (Perlu Izin Desainer)',
+              moisture_max_pct: fullSpecs.moisture_max_pct ?? 12,
+              joinery_detail: 'Terkunci',
+              finish_coat: 'Terkunci',
+              tolerance_mm: fullSpecs.tolerance_mm ?? 1,
+              cad_filename: 'Terkunci',
+              secret_notes: '',
+            },
       version: Number(d.version || 1),
       created_at: d.created_at,
       updated_at: d.updated_at,
-    })
-  );
+    };
+  });
 
-  const design_access_grants = sqlite
-    .prepare('SELECT * FROM design_access_grants ORDER BY created_at DESC')
-    .all();
+  const design_access_grants =
+    user.role === 'DESAINER' || user.role === 'ADMIN'
+      ? rawGrants
+      : rawGrants.filter((g) => g.requester_id === user.id);
 
-  const suppliers = (sqlite.prepare('SELECT * FROM suppliers ORDER BY name ASC').all() as Record<string, unknown>[]).map(
-    (s) => ({
-      id: s.id,
-      name: s.name,
-      scale: s.scale,
-      location: s.location,
-      material_focus: s.material_focus,
-      coaching_status: s.coaching_status,
-      grace_period_until: s.grace_period_until ?? undefined,
-      next_clinic_date: s.next_clinic_date ?? undefined,
-      docs_completed: JSON.parse(String(s.docs_completed_json || '[]')),
-      docs_missing: JSON.parse(String(s.docs_missing_json || '[]')),
-      version: Number(s.version || 1),
-      updated_at: s.updated_at,
-    })
-  );
+  const suppliers = (
+    sqlite.prepare('SELECT * FROM suppliers ORDER BY name ASC').all() as Record<string, unknown>[]
+  ).map((s) => ({
+    id: s.id,
+    name: s.name,
+    scale: s.scale,
+    location: s.location,
+    material_focus: s.material_focus,
+    coaching_status: s.coaching_status,
+    grace_period_until: s.grace_period_until ?? undefined,
+    next_clinic_date: s.next_clinic_date ?? undefined,
+    docs_completed: JSON.parse(String(s.docs_completed_json || '[]')),
+    docs_missing: JSON.parse(String(s.docs_missing_json || '[]')),
+    version: Number(s.version || 1),
+    updated_at: s.updated_at,
+  }));
 
   const material_batches = (
     sqlite.prepare('SELECT * FROM material_batches ORDER BY created_at DESC').all() as Record<string, unknown>[]
@@ -126,41 +123,43 @@ function mapSnapshotForUser(user: AuthUser | null) {
     .prepare('SELECT * FROM verification_records ORDER BY verified_at DESC')
     .all();
 
-  const orders = (sqlite.prepare('SELECT * FROM orders ORDER BY order_code DESC').all() as Record<string, unknown>[]).map(
-    (o) => ({
-      id: o.id,
-      order_code: o.order_code,
-      exporter_id: o.exporter_id,
-      exporter_name: o.exporter_name,
-      buyer_name: o.buyer_name,
-      buyer_country: o.buyer_country,
-      is_new_buyer_12m: Boolean(o.is_new_buyer_12m),
-      design_id: o.design_id,
-      design_title: o.design_title,
-      primary_workshop_id: o.primary_workshop_id,
-      primary_workshop_name: o.primary_workshop_name,
-      location: o.location,
-      batch_id: o.batch_id,
-      batch_code: o.batch_code,
-      consolidation_id: o.consolidation_id ?? undefined,
-      quantity: Number(o.quantity),
-      spec_version: Number(o.spec_version),
-      spec_revisions: JSON.parse(String(o.spec_revisions_json || '[]')),
-      agreed_price_total: Number(o.agreed_price_total),
-      negotiation_notes: o.negotiation_notes ?? undefined,
-      status: o.status,
-      drying_days_required: Number(o.drying_days_required),
-      lead_time_days: Number(o.lead_time_days),
-      ordered_at: o.ordered_at,
-      target_ship_date: o.target_ship_date,
-      shipped_at: o.shipped_at ?? undefined,
-      version: Number(o.version || 1),
-      sync_status: 'SYNCED',
-      updated_at: o.updated_at,
-    })
-  );
+  const orders = (
+    sqlite.prepare('SELECT * FROM orders ORDER BY order_code DESC').all() as Record<string, unknown>[]
+  ).map((o) => ({
+    id: o.id,
+    order_code: o.order_code,
+    exporter_id: o.exporter_id,
+    exporter_name: o.exporter_name,
+    buyer_name: o.buyer_name,
+    buyer_country: o.buyer_country,
+    is_new_buyer_12m: Boolean(o.is_new_buyer_12m),
+    design_id: o.design_id,
+    design_title: o.design_title,
+    primary_workshop_id: o.primary_workshop_id,
+    primary_workshop_name: o.primary_workshop_name,
+    location: o.location,
+    batch_id: o.batch_id,
+    batch_code: o.batch_code,
+    consolidation_id: o.consolidation_id ?? undefined,
+    quantity: Number(o.quantity),
+    spec_version: Number(o.spec_version),
+    spec_revisions: JSON.parse(String(o.spec_revisions_json || '[]')),
+    agreed_price_total: Number(o.agreed_price_total),
+    negotiation_notes: o.negotiation_notes ?? undefined,
+    status: o.status,
+    drying_days_required: Number(o.drying_days_required),
+    lead_time_days: Number(o.lead_time_days),
+    ordered_at: o.ordered_at,
+    target_ship_date: o.target_ship_date,
+    shipped_at: o.shipped_at ?? undefined,
+    version: Number(o.version || 1),
+    sync_status: 'SYNCED',
+    updated_at: o.updated_at,
+  }));
 
-  const work_allocations = sqlite.prepare('SELECT * FROM work_allocations ORDER BY updated_at DESC').all();
+  const work_allocations = sqlite
+    .prepare('SELECT * FROM work_allocations ORDER BY updated_at DESC')
+    .all();
 
   const qc_inspections = (
     sqlite.prepare('SELECT * FROM qc_inspections ORDER BY inspected_at DESC').all() as Record<string, unknown>[]
@@ -176,7 +175,9 @@ function mapSnapshotForUser(user: AuthUser | null) {
   }));
 
   const shipment_consolidations = (
-    sqlite.prepare('SELECT * FROM shipment_consolidations ORDER BY created_at DESC').all() as Record<string, unknown>[]
+    sqlite
+      .prepare('SELECT * FROM shipment_consolidations ORDER BY created_at DESC')
+      .all() as Record<string, unknown>[]
   ).map((c) => ({
     id: c.id,
     consolidation_code: c.consolidation_code,
@@ -194,7 +195,7 @@ function mapSnapshotForUser(user: AuthUser | null) {
   // TIER 3 DATA ISOLATION AT SERVER LEVEL:
   // Only the owning PERAJIN receives their workshop_private_costs rows.
   const workshop_private_costs =
-    user && user.role === 'PERAJIN' && user.workshop_id
+    user.role === 'PERAJIN' && user.workshop_id
       ? (
           sqlite
             .prepare('SELECT * FROM workshop_private_costs WHERE workshop_id = ? ORDER BY updated_at DESC')
@@ -207,7 +208,7 @@ function mapSnapshotForUser(user: AuthUser | null) {
       : [];
 
   // Anonymized margin aggregates for MOV dashboard (zero workshop identity / zero HPP exposure)
-  const marginRows = sqlite
+  const anonymized_margins = sqlite
     .prepare(
       `SELECT w.location, c.net_margin_pct
        FROM workshop_private_costs c
@@ -215,9 +216,16 @@ function mapSnapshotForUser(user: AuthUser | null) {
     )
     .all() as { location: string; net_margin_pct: number }[];
 
-  const audit_logs = sqlite
-    .prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200')
-    .all();
+  const audit_logs =
+    user.role === 'ADMIN' || user.role === 'DINAS' || user.role === 'VERIFIER'
+      ? sqlite.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200').all()
+      : sqlite
+          .prepare(
+            `SELECT * FROM audit_logs
+             WHERE actor_id = ? OR target_entity IN ('designs', 'material_batches', 'orders')
+             ORDER BY created_at DESC LIMIT 100`
+          )
+          .all(user.id);
 
   return {
     server_time: new Date().toISOString(),
@@ -232,7 +240,7 @@ function mapSnapshotForUser(user: AuthUser | null) {
     qc_inspections,
     shipment_consolidations,
     workshop_private_costs,
-    anonymized_margins: marginRows,
+    anonymized_margins,
     audit_logs,
   };
 }
@@ -242,31 +250,70 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ ok: true, database: 'sqlite', timestamp: new Date().toISOString() });
 });
 
-// Real file upload endpoint (saves file + computes SHA-256 on server)
-app.post('/api/uploads', uploadMiddleware.single('file'), (req: Request, res: Response) => {
-  if (!req.file) {
-    res.status(400).json({ error: 'Berkas tidak ditemukan pada permintaan unggahan.' });
-    return;
+// ================= AUTH ENDPOINTS (US-11) =================
+app.post('/api/auth/login', handleLogin);
+app.post('/api/auth/logout', requireAuth, handleLogout);
+app.get('/api/auth/me', requireAuth, handleGetMe);
+
+// Tier-3 Private Costs Direct Endpoint (strictly PERAJIN only — proves 403 for all other roles)
+app.get(
+  '/api/private-costs',
+  requireAuth,
+  requireRole('PERAJIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    if (!user.workshop_id) {
+      res.status(403).json({ error: 'Akun perajin tidak terhubung ke bengkel.' });
+      return;
+    }
+    const rows = sqlite
+      .prepare('SELECT * FROM workshop_private_costs WHERE workshop_id = ? ORDER BY updated_at DESC')
+      .all(user.workshop_id);
+    res.json({ items: rows });
   }
-  const relPath = path.relative(UPLOADS_ROOT, req.file.path).replace(/\\/g, '/');
-  const sha256 = computeFileSha256(req.file.path);
-  res.status(201).json({
-    url: `/uploads/${relPath}`,
-    filename: req.file.originalname,
-    stored_filename: req.file.filename,
-    mime_type: req.file.mimetype,
-    size_bytes: req.file.size,
-    sha256,
-  });
+);
+
+// Immutable Audit Log Endpoint
+app.get('/api/audit-logs', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const user = req.user!;
+  const rows =
+    user.role === 'ADMIN' || user.role === 'DINAS' || user.role === 'VERIFIER'
+      ? sqlite.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200').all()
+      : sqlite
+          .prepare('SELECT * FROM audit_logs WHERE actor_id = ? ORDER BY created_at DESC LIMIT 100')
+          .all(user.id);
+  res.json({ items: rows });
 });
 
-// Sync Snapshot Pull (client IndexedDB hydrates from SQLite)
-app.get('/api/sync/snapshot', (req: Request, res: Response) => {
-  const user = getRequestUser(req);
-  res.json(mapSnapshotForUser(user));
+// Authenticated File Upload Endpoint
+app.post(
+  '/api/uploads',
+  requireAuth,
+  uploadMiddleware.single('file'),
+  (req: AuthenticatedRequest, res: Response) => {
+    if (!req.file) {
+      res.status(400).json({ error: 'Berkas tidak ditemukan pada permintaan unggahan.' });
+      return;
+    }
+    const relPath = path.relative(UPLOADS_ROOT, req.file.path).replace(/\\/g, '/');
+    const sha256 = computeFileSha256(req.file.path);
+    res.status(201).json({
+      url: `/uploads/${relPath}`,
+      filename: req.file.originalname,
+      stored_filename: req.file.filename,
+      mime_type: req.file.mimetype,
+      size_bytes: req.file.size,
+      sha256,
+    });
+  }
+);
+
+// Authenticated Sync Snapshot Pull
+app.get('/api/sync/snapshot', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  res.json(mapSnapshotForUser(req.user!));
 });
 
-// Real Offline Outbox Push with Optimistic Concurrency Check
+// Authenticated Offline Outbox Push with Server-Side RBAC & Optimistic Concurrency Check
 interface SyncMutationItem {
   id: string;
   entity: string;
@@ -282,8 +329,8 @@ const strOrNull = (v: unknown): string | null =>
 const numOrNull = (v: unknown): number | null =>
   v === undefined || v === null ? null : Number(v);
 
-app.post('/api/sync/push', (req: Request, res: Response) => {
-  const user = getRequestUser(req);
+app.post('/api/sync/push', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const user = req.user!;
   const mutations = Array.isArray(req.body?.mutations)
     ? (req.body.mutations as SyncMutationItem[])
     : [];
@@ -295,6 +342,10 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
     try {
       const p = m.payload || {};
       if (m.entity === 'workshops') {
+        if (user.role !== 'ADMIN' && !(user.role === 'PERAJIN' && user.workshop_id === m.entity_id)) {
+          results.push({ id: m.id, status: 'ERROR', message: 'Akses ditolak untuk mengubah bengkel ini.' });
+          continue;
+        }
         const existing = sqlite
           .prepare('SELECT version FROM workshops WHERE id = ?')
           .get(m.entity_id) as { version: number } | undefined;
@@ -336,9 +387,13 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
         results.push({ id: m.id, status: 'SYNCED' });
       } else if (m.entity === 'orders') {
         const existing = sqlite
-          .prepare('SELECT version FROM orders WHERE id = ?')
-          .get(m.entity_id) as { version: number } | undefined;
+          .prepare('SELECT version, primary_workshop_id, exporter_id FROM orders WHERE id = ?')
+          .get(m.entity_id) as { version: number; primary_workshop_id: string; exporter_id: string } | undefined;
         if (m.operation === 'CREATE' && !existing) {
+          if (user.role !== 'EKSPORTIR' && user.role !== 'ADMIN') {
+            results.push({ id: m.id, status: 'ERROR', message: 'Hanya Eksportir atau Admin yang dapat membuat pesanan.' });
+            continue;
+          }
           sqlite
             .prepare(
               `INSERT INTO orders (
@@ -380,6 +435,14 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
             );
           results.push({ id: m.id, status: 'SYNCED' });
         } else if (existing) {
+          const canUpdate =
+            user.role === 'ADMIN' ||
+            (user.role === 'EKSPORTIR' && existing.exporter_id === user.id) ||
+            (user.role === 'PERAJIN' && existing.primary_workshop_id === user.workshop_id);
+          if (!canUpdate) {
+            results.push({ id: m.id, status: 'ERROR', message: 'Akses ditolak untuk mengubah pesanan ini.' });
+            continue;
+          }
           if (m.base_version && existing.version > m.base_version) {
             results.push({
               id: m.id,
@@ -420,9 +483,21 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
           results.push({ id: m.id, status: 'ERROR', message: 'Pesanan tidak ditemukan di server.' });
         }
       } else if (m.entity === 'material_batches') {
+        if (user.role !== 'PEMASOK' && user.role !== 'PERAJIN') {
+          results.push({ id: m.id, status: 'ERROR', message: 'Hanya Pemasok atau Perajin yang dapat mencatat batch.' });
+          continue;
+        }
+        // Never allow non-verifier to self-approve SAH/DITOLAK via sync payload
+        const requestedStatus = String(p.verification_status || 'MENUNGGU_VERIFIKASI');
+        const safeStatus =
+          requestedStatus === 'TERVERIFIKASI_BERTAHAP'
+            ? 'TERVERIFIKASI_BERTAHAP'
+            : 'MENUNGGU_VERIFIKASI';
+
         const existing = sqlite
           .prepare('SELECT id, version FROM material_batches WHERE id = ?')
           .get(m.entity_id) as { id: string; version: number } | undefined;
+
         if (m.operation === 'CREATE' && !existing) {
           const dupHash = sqlite
             .prepare('SELECT batch_code FROM material_batches WHERE doc_sha256_hash = ?')
@@ -441,7 +516,7 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
                 id, batch_code, supplier_id, supplier_name, supplier_scale, workshop_id, workshop_name,
                 location, material_type, volume_m3, doc_filename, doc_file_url, doc_sha256_hash,
                 is_partial_doc, verification_status, verifier_notes, verified_by, verified_at, version, created_at, updated_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?)`
             )
             .run(
               String(p.id || m.entity_id),
@@ -458,10 +533,8 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
               p.doc_file_url ? String(p.doc_file_url) : null,
               String(p.doc_sha256_hash),
               p.is_partial_doc ? 1 : 0,
-              String(p.verification_status || 'MENUNGGU_VERIFIKASI'),
+              safeStatus,
               p.verifier_notes ? String(p.verifier_notes) : null,
-              p.verified_by ? String(p.verified_by) : null,
-              p.verified_at ? String(p.verified_at) : null,
               String(p.created_at || now),
               now
             );
@@ -474,7 +547,7 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
                 doc_file_url = COALESCE(?, doc_file_url),
                 doc_sha256_hash = COALESCE(?, doc_sha256_hash),
                 is_partial_doc = COALESCE(?, is_partial_doc),
-                verification_status = COALESCE(?, verification_status),
+                verification_status = ?,
                 verifier_notes = COALESCE(?, verifier_notes),
                 version = version + 1,
                 updated_at = ?
@@ -485,7 +558,7 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
               strOrNull(p.doc_file_url),
               strOrNull(p.doc_sha256_hash),
               p.is_partial_doc !== undefined ? (p.is_partial_doc ? 1 : 0) : null,
-              strOrNull(p.verification_status),
+              safeStatus,
               strOrNull(p.verifier_notes),
               now,
               m.entity_id
@@ -493,6 +566,10 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
           results.push({ id: m.id, status: 'SYNCED' });
         }
       } else if (m.entity === 'qc_inspections') {
+        if (user.role !== 'PERAJIN' && user.role !== 'ADMIN') {
+          results.push({ id: m.id, status: 'ERROR', message: 'Hanya Perajin atau QC Koperasi yang dapat mencatat inspeksi QC.' });
+          continue;
+        }
         const exists = sqlite
           .prepare('SELECT id FROM qc_inspections WHERE id = ?')
           .get(m.entity_id);
@@ -521,14 +598,14 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
               p.passed ? 1 : 0,
               String(p.notes || ''),
               p.photo_url ? String(p.photo_url) : null,
-              String(p.inspector_id || user?.id || 'unknown'),
-              String(p.inspector_name || user?.name || 'Inspector'),
+              user.id,
+              user.name,
               String(p.inspected_at || now)
             );
         }
         results.push({ id: m.id, status: 'SYNCED' });
       } else if (m.entity === 'workshop_private_costs') {
-        if (!user || user.role !== 'PERAJIN' || !user.workshop_id) {
+        if (user.role !== 'PERAJIN' || !user.workshop_id) {
           results.push({
             id: m.id,
             status: 'ERROR',
@@ -537,8 +614,8 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
           continue;
         }
         const exists = sqlite
-          .prepare('SELECT id FROM workshop_private_costs WHERE id = ?')
-          .get(m.entity_id);
+          .prepare('SELECT id FROM workshop_private_costs WHERE id = ? AND workshop_id = ?')
+          .get(m.entity_id, user.workshop_id);
         if (exists) {
           sqlite
             .prepare(
@@ -596,7 +673,7 @@ app.post('/api/sync/push', (req: Request, res: Response) => {
   const syncedCount = results.filter((r) => r.status === 'SYNCED').length;
   const conflictCount = results.filter((r) => r.status === 'CONFLICT').length;
 
-  if (user && syncedCount > 0) {
+  if (syncedCount > 0) {
     recordServerAudit({
       actor_id: user.id,
       actor_name: user.name,

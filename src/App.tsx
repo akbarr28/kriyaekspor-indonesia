@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   BarChart3,
@@ -7,40 +7,47 @@ import {
   CloudOff,
   FileCheck2,
   Home,
+  LogOut,
   Package,
   Palette,
   RefreshCw,
   Shield,
-  Users,
   Wifi,
   WifiOff,
 } from 'lucide-react';
 import { db, seedDatabaseIfNeeded } from './db/database';
-import { DEMO_ACCOUNTS } from './db/seedData';
-import { setActiveUserHeaderId } from './services/apiClient';
-import { ROLE_COLORS, ROLE_LABELS } from './services/rbacService';
-import { processSyncQueue, pullSnapshotFromServer } from './services/syncService';
+import { logoutSession, restoreSession } from './services/authService';
+import {
+  getAllowedMainTabs,
+  type MainTabId,
+  ROLE_COLORS,
+  ROLE_LABELS,
+} from './services/rbacService';
+import { processSyncQueue } from './services/syncService';
 import type { UserAccount } from './types';
+import { LoginView } from './components/LoginView';
 import { HomeView } from './components/HomeView';
 import { OrdersAndQcView } from './components/OrdersAndQcView';
 import { BatchesAndLegalityView } from './components/BatchesAndLegalityView';
 import { DesignCatalogView } from './components/DesignCatalogView';
 import { GovernanceAndMoreView } from './components/GovernanceAndMoreView';
 
-type MainTab = 'home' | 'orders' | 'batches' | 'designs' | 'more';
-
-const NAV_ITEMS: { id: MainTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+const ALL_NAV_ITEMS: {
+  id: MainTabId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
   { id: 'home', label: 'Beranda', icon: Home },
   { id: 'orders', label: 'Pesanan', icon: Package },
   { id: 'batches', label: 'Bahan', icon: FileCheck2 },
   { id: 'designs', label: 'Desain', icon: Palette },
-  { id: 'more', label: 'Tata Kelola', icon: BarChart3 },
+  { id: 'more', label: 'Lainnya', icon: BarChart3 },
 ];
 
 export default function App() {
-  const [dbReady, setDbReady] = useState(false);
-  const [activeUser, setActiveUser] = useState<UserAccount>(DEMO_ACCOUNTS[0]);
-  const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [bootstrapping, setBootstrapping] = useState(true);
+  const [activeUser, setActiveUser] = useState<UserAccount | null>(null);
+  const [activeTab, setActiveTab] = useState<MainTabId>('home');
   const [targetSubtab, setTargetSubtab] = useState<string | undefined>(undefined);
   const [navNonce, setNavNonce] = useState(0);
 
@@ -51,7 +58,7 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const isOffline = !browserOnline || !serverReachable;
 
-  const [showRoleMenu, setShowRoleMenu] = useState(false);
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -63,24 +70,25 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 4000);
   }, []);
 
-  // Initialize local IndexedDB fallback & pull live SQLite snapshot when reachable
+  // Bootstrap local DB + restore authenticated session
   useEffect(() => {
-    let active = true;
-    setActiveUserHeaderId(activeUser.id);
+    let mounted = true;
     (async () => {
       await seedDatabaseIfNeeded();
-      const pull = await pullSnapshotFromServer();
-      if (!active) return;
-      setServerReachable(pull.online);
-      setDbReady(true);
+      const { user, serverReachable: reachable } = await restoreSession();
+      if (!mounted) return;
+      setActiveUser(user);
+      setServerReachable(reachable);
+      setBootstrapping(false);
     })();
     return () => {
-      active = false;
+      mounted = false;
     };
-  }, [activeUser.id]);
+  }, []);
 
-  // Listen to browser network events
+  // Network listeners for automatic offline sync flush
   useEffect(() => {
+    if (!activeUser) return;
     const handleOnline = async () => {
       setBrowserOnline(true);
       const res = await processSyncQueue(activeUser);
@@ -106,7 +114,23 @@ export default function App() {
   const pendingSyncCount =
     useLiveQuery(() => db.sync_queue.where('status').equals('PENDING').count(), []) ?? 0;
 
+  const visibleNavItems = useMemo(() => {
+    if (!activeUser) return [];
+    const allowed = new Set(getAllowedMainTabs(activeUser.role));
+    return ALL_NAV_ITEMS.filter((item) => allowed.has(item.id)).map((item) => {
+      if (item.id === 'more') {
+        if (activeUser.role === 'PERAJIN') return { ...item, label: 'Bengkel & HPP' };
+        if (activeUser.role === 'EKSPORTIR') return { ...item, label: 'Bengkel' };
+        if (activeUser.role === 'DESAINER' || activeUser.role === 'PEMASOK')
+          return { ...item, label: 'Audit & Sync' };
+        return { ...item, label: 'Tata Kelola' };
+      }
+      return item;
+    });
+  }, [activeUser]);
+
   const handleSyncNow = useCallback(async () => {
+    if (!activeUser) return;
     if (!browserOnline) {
       showToast('Perangkat sedang offline. Sambungkan internet untuk sinkronisasi.');
       return;
@@ -118,9 +142,7 @@ export default function App() {
       if (!res.reachable) {
         showToast('Server belum dapat dijangkau. Data tetap aman di perangkat.');
       } else if (res.conflicts > 0) {
-        showToast(
-          `${res.synced} transaksi tersinkron, ${res.conflicts} konflik perlu ditinjau di Audit & Sync.`
-        );
+        showToast(`${res.synced} tersinkron, ${res.conflicts} konflik perlu ditinjau.`);
       } else if (res.synced > 0) {
         showToast(`Sinkronisasi selesai (${res.synced} transaksi terkirim ke server).`);
       } else {
@@ -129,35 +151,52 @@ export default function App() {
     } finally {
       setIsSyncing(false);
     }
-  }, [browserOnline, activeUser, showToast]);
+  }, [activeUser, browserOnline, showToast]);
 
   const handleNavigate = (tab: string, subtab?: string) => {
-    if (tab === 'home' || tab === 'orders' || tab === 'batches' || tab === 'designs' || tab === 'more') {
-      setActiveTab(tab);
+    if (!activeUser) return;
+    const allowed = getAllowedMainTabs(activeUser.role);
+    if (allowed.includes(tab as MainTabId)) {
+      setActiveTab(tab as MainTabId);
       setTargetSubtab(subtab);
       setNavNonce((n) => n + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  const handleSelectRole = (account: UserAccount) => {
-    setActiveUserHeaderId(account.id);
-    setActiveUser(account);
-    setShowRoleMenu(false);
-    showToast(`Masuk sebagai ${account.name} (${ROLE_LABELS[account.role]}).`);
+  const handleLoggedIn = (user: UserAccount) => {
+    setActiveUser(user);
+    setServerReachable(true);
+    setActiveTab('home');
+    setTargetSubtab(undefined);
+    showToast(`Selamat datang, ${user.name}.`);
   };
 
-  if (!dbReady) {
+  const handleLogout = async () => {
+    setShowAccountMenu(false);
+    await logoutSession();
+    setActiveUser(null);
+    setActiveTab('home');
+    setTargetSubtab(undefined);
+  };
+
+  if (bootstrapping) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-stone-50 p-6 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-900 text-amber-400">
           <Shield className="h-6 w-6 animate-pulse" />
         </div>
         <h1 className="mt-4 text-base font-bold text-stone-900">Memuat KriyaEkspor...</h1>
-        <p className="mt-1 text-xs text-stone-500">Menyinkronkan data lokal &amp; server</p>
+        <p className="mt-1 text-xs text-stone-500">Memeriksa sesi dan penyimpanan lokal</p>
       </div>
     );
   }
+
+  if (!activeUser) {
+    return <LoginView onLoggedIn={handleLoggedIn} />;
+  }
+
+  const activeNavLabel = visibleNavItems.find((n) => n.id === activeTab)?.label ?? 'Beranda';
 
   return (
     <div className="min-h-screen bg-stone-100/80 pb-20 md:flex md:pb-0">
@@ -170,13 +209,13 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-sm font-extrabold tracking-tight">KriyaEkspor</h1>
-              <p className="text-[11px] text-emerald-200">Manajemen Rantai Pasok Ekspor</p>
+              <p className="text-[11px] text-emerald-200">{ROLE_LABELS[activeUser.role]}</p>
             </div>
           </div>
         </div>
 
         <nav className="flex-1 space-y-1 p-3">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
+          {visibleNavItems.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => handleNavigate(id)}
@@ -192,8 +231,14 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="border-t border-stone-200 p-3 text-center text-[11px] text-stone-500">
-          Sentra: Jepara · Yogyakarta · Bali
+        <div className="border-t border-stone-200 p-3">
+          <button
+            onClick={handleLogout}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-stone-200 px-3 py-2 text-xs font-semibold text-stone-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Keluar Akun
+          </button>
         </div>
       </aside>
 
@@ -212,9 +257,7 @@ export default function App() {
             </div>
 
             <div className="hidden items-center gap-2 md:flex">
-              <span className="text-sm font-bold text-stone-900">
-                {NAV_ITEMS.find((n) => n.id === activeTab)?.label}
-              </span>
+              <span className="text-sm font-bold text-stone-900">{activeNavLabel}</span>
               <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
                 {activeUser.location}
               </span>
@@ -224,7 +267,7 @@ export default function App() {
               <button
                 onClick={handleSyncNow}
                 disabled={isSyncing}
-                title="Klik untuk menyinkronkan data dengan server"
+                title="Sinkronkan data dengan server"
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                   isOffline
                     ? 'border-amber-300 bg-amber-50 text-amber-900'
@@ -248,10 +291,10 @@ export default function App() {
                 )}
               </button>
 
-              {/* Account Switcher (akan diganti dengan halaman Login penuh di Tahap 2) */}
+              {/* Profile & Logout Menu */}
               <div className="relative">
                 <button
-                  onClick={() => setShowRoleMenu((v) => !v)}
+                  onClick={() => setShowAccountMenu((v) => !v)}
                   className="flex items-center gap-1.5 rounded-full border border-stone-300 bg-stone-50 py-1 pr-2.5 pl-1.5 text-left transition hover:border-emerald-500 hover:bg-white"
                 >
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-900 text-[10px] font-bold text-white">
@@ -268,53 +311,32 @@ export default function App() {
                   <ChevronDown className="h-3.5 w-3.5 text-stone-500" />
                 </button>
 
-                {showRoleMenu && (
+                {showAccountMenu && (
                   <>
-                    <div className="fixed inset-0 z-40" onClick={() => setShowRoleMenu(false)} />
-                    <div className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl">
-                      <div className="border-b border-stone-100 bg-stone-50 px-3.5 py-2.5">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-stone-900">
-                          <Users className="h-3.5 w-3.5 text-emerald-700" />
-                          Ganti Akun Pengguna
-                        </div>
+                    <div className="fixed inset-0 z-40" onClick={() => setShowAccountMenu(false)} />
+                    <div className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl">
+                      <div className="space-y-1 border-b border-stone-100 p-3.5">
+                        <p className="text-xs font-bold text-stone-900">{activeUser.name}</p>
+                        <p className="text-[11px] text-stone-500">{activeUser.email}</p>
+                        <span
+                          className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                            ROLE_COLORS[activeUser.role]
+                          }`}
+                        >
+                          {ROLE_LABELS[activeUser.role]}
+                        </span>
+                        <p className="pt-1 text-[11px] text-stone-600">
+                          {activeUser.organization} · {activeUser.location}
+                        </p>
                       </div>
-                      <div className="max-h-80 divide-y divide-stone-100 overflow-y-auto">
-                        {DEMO_ACCOUNTS.map((acc) => {
-                          const selected = acc.id === activeUser.id;
-                          return (
-                            <button
-                              key={acc.id}
-                              onClick={() => handleSelectRole(acc)}
-                              className={`flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition hover:bg-emerald-50/70 ${
-                                selected ? 'bg-emerald-50' : ''
-                              }`}
-                            >
-                              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-900 text-[11px] font-bold text-white">
-                                {acc.avatar_initials}
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center justify-between gap-1">
-                                  <span className="truncate text-xs font-bold text-stone-900">
-                                    {acc.name}
-                                  </span>
-                                  {selected && (
-                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                                  )}
-                                </div>
-                                <span
-                                  className={`mt-0.5 inline-block rounded-full border px-1.5 py-0.2 text-[9px] font-bold ${
-                                    ROLE_COLORS[acc.role]
-                                  }`}
-                                >
-                                  {ROLE_LABELS[acc.role]}
-                                </span>
-                                <p className="mt-0.5 truncate text-[10px] text-stone-500">
-                                  {acc.organization} ({acc.location})
-                                </p>
-                              </div>
-                            </button>
-                          );
-                        })}
+                      <div className="p-2">
+                        <button
+                          onClick={handleLogout}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                        >
+                          <LogOut className="h-4 w-4" />
+                          Keluar dari Akun
+                        </button>
                       </div>
                     </div>
                   </>
@@ -395,8 +417,11 @@ export default function App() {
 
       {/* Mobile Bottom Navigation */}
       <nav className="fixed right-0 bottom-0 left-0 z-30 border-t border-stone-200 bg-white/95 backdrop-blur-sm md:hidden">
-        <div className="grid grid-cols-5">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+        <div
+          className="grid"
+          style={{ gridTemplateColumns: `repeat(${visibleNavItems.length}, minmax(0, 1fr))` }}
+        >
+          {visibleNavItems.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <button
@@ -413,7 +438,7 @@ export default function App() {
                 >
                   <Icon className="h-4 w-4" />
                 </div>
-                <span>{label}</span>
+                <span className="truncate">{label}</span>
               </button>
             );
           })}

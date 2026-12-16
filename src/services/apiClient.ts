@@ -1,5 +1,13 @@
 const TOKEN_KEY = 'kriyaekspor_auth_token';
-const ACTIVE_USER_ID_KEY = 'kriyaekspor_active_user_id';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
 
 export function getAuthToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -13,20 +21,10 @@ export function setAuthToken(token: string | null): void {
   }
 }
 
-export function setActiveUserHeaderId(userId: string | null): void {
-  if (userId) {
-    localStorage.setItem(ACTIVE_USER_ID_KEY, userId);
-  } else {
-    localStorage.removeItem(ACTIVE_USER_ID_KEY);
-  }
-}
-
 function buildHeaders(extra?: Record<string, string>): Record<string, string> {
   const headers: Record<string, string> = { ...extra };
   const token = getAuthToken();
-  const userId = localStorage.getItem(ACTIVE_USER_ID_KEY);
   if (token) headers['Authorization'] = `Bearer ${token}`;
-  if (userId) headers['x-user-id'] = userId;
   return headers;
 }
 
@@ -39,19 +37,21 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const res = await fetch(path, {
     method: options.method ?? 'GET',
-    headers: buildHeaders(options.body !== undefined ? { 'Content-Type': 'application/json' } : undefined),
+    headers: buildHeaders(
+      options.body !== undefined ? { 'Content-Type': 'application/json' } : undefined
+    ),
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 
   if (!res.ok) {
-    let message = `HTTP ${res.status}`;
+    let message = `Permintaan gagal (${res.status})`;
     try {
       const errBody = await res.json();
       if (errBody?.error) message = errBody.error;
     } catch {
       // ignore non-json error body
     }
-    throw new Error(message);
+    throw new ApiError(message, res.status);
   }
 
   return res.json() as Promise<T>;
@@ -80,14 +80,14 @@ export async function uploadFileToServer(
   });
 
   if (!res.ok) {
-    let message = `Upload gagal (${res.status})`;
+    let message = `Unggahan gagal (${res.status})`;
     try {
       const errBody = await res.json();
       if (errBody?.error) message = errBody.error;
     } catch {
       // ignore
     }
-    throw new Error(message);
+    throw new ApiError(message, res.status);
   }
 
   return res.json() as Promise<UploadResult>;

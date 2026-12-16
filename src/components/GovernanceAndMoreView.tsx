@@ -23,6 +23,8 @@ import {
   canEditWorkshop,
   filterPrivateCostsForUser,
   formatRupiah,
+  getAllowedMoreSubtabs,
+  type MoreSubtabId,
   ROLE_COLORS,
   ROLE_LABELS,
 } from '../services/rbacService';
@@ -57,17 +59,13 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
   onSyncNow,
   onNotify,
 }) => {
-  const validInitial: SubtabKey =
-    initialSubtab === 'workshops' ||
-    initialSubtab === 'margin' ||
-    initialSubtab === 'mov' ||
-    initialSubtab === 'audit'
-      ? initialSubtab
-      : user.role === 'PERAJIN'
-      ? 'margin'
-      : 'mov';
+  const allowedSubtabs = getAllowedMoreSubtabs(user.role);
+  const validInitial: MoreSubtabId =
+    initialSubtab && allowedSubtabs.includes(initialSubtab as MoreSubtabId)
+      ? (initialSubtab as MoreSubtabId)
+      : allowedSubtabs[0];
 
-  const [subtab, setSubtab] = useState<SubtabKey>(validInitial);
+  const [subtab, setSubtab] = useState<MoreSubtabId>(validInitial);
 
   // Live IndexedDB queries
   const workshops = useLiveQuery(() => db.workshops.toArray(), []) ?? [];
@@ -491,28 +489,37 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
 
   return (
     <div className="space-y-4">
-      {/* Sub-navigation pills */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-2xs sm:grid-cols-4">
-        {[
-          { key: 'mov' as const, label: 'Dashboard MOV', icon: BarChart3 },
-          { key: 'margin' as const, label: 'HPP Privat (T3)', icon: Lock },
-          { key: 'workshops' as const, label: 'Bengkel & Kap.', icon: Building2 },
-          { key: 'audit' as const, label: 'Audit & Sync', icon: Activity },
-        ].map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            onClick={() => setSubtab(key)}
-            className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
-              subtab === key
-                ? 'bg-emerald-900 text-white shadow-2xs'
-                : 'text-stone-600 hover:bg-stone-100'
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{label}</span>
-          </button>
-        ))}
-      </div>
+      {/* Sub-navigation pills filtered by RBAC */}
+      {allowedSubtabs.length > 1 && (
+        <div
+          className="grid gap-1.5 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-2xs"
+          style={{ gridTemplateColumns: `repeat(${allowedSubtabs.length}, minmax(0, 1fr))` }}
+        >
+          {(
+            [
+              { key: 'mov' as const, label: 'Dashboard MOV', icon: BarChart3 },
+              { key: 'margin' as const, label: 'HPP Privat', icon: Lock },
+              { key: 'workshops' as const, label: 'Bengkel', icon: Building2 },
+              { key: 'audit' as const, label: 'Audit & Sync', icon: Activity },
+            ] as const
+          )
+            .filter((tab) => allowedSubtabs.includes(tab.key))
+            .map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                onClick={() => setSubtab(key)}
+                className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
+                  subtab === key
+                    ? 'bg-emerald-900 text-white shadow-2xs'
+                    : 'text-stone-600 hover:bg-stone-100'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
+        </div>
+      )}
 
       {/* ================= SUBTAB 1: DASHBOARD 6 KPI MOV ================= */}
       {subtab === 'mov' && (

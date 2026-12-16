@@ -115,6 +115,47 @@ export function canViewMovDashboard(user: UserAccount): boolean {
   return user.role === 'ADMIN' || user.role === 'DINAS' || user.role === 'VERIFIER';
 }
 
+export type MainTabId = 'home' | 'orders' | 'batches' | 'designs' | 'more';
+export type MoreSubtabId = 'workshops' | 'margin' | 'mov' | 'audit';
+
+export function getAllowedMainTabs(role: UserRole): MainTabId[] {
+  switch (role) {
+    case 'PERAJIN':
+      return ['home', 'orders', 'batches', 'designs', 'more'];
+    case 'DESAINER':
+      return ['home', 'designs', 'more'];
+    case 'PEMASOK':
+      return ['home', 'batches', 'more'];
+    case 'EKSPORTIR':
+      return ['home', 'orders', 'batches', 'designs', 'more'];
+    case 'VERIFIER':
+      return ['home', 'batches', 'more'];
+    case 'DINAS':
+      return ['home', 'batches', 'more'];
+    case 'ADMIN':
+      return ['home', 'orders', 'batches', 'designs', 'more'];
+  }
+}
+
+export function getAllowedMoreSubtabs(role: UserRole): MoreSubtabId[] {
+  switch (role) {
+    case 'PERAJIN':
+      return ['margin', 'workshops', 'audit'];
+    case 'DESAINER':
+      return ['audit'];
+    case 'PEMASOK':
+      return ['audit'];
+    case 'EKSPORTIR':
+      return ['workshops', 'audit'];
+    case 'VERIFIER':
+      return ['mov', 'audit'];
+    case 'DINAS':
+      return ['mov', 'workshops', 'audit'];
+    case 'ADMIN':
+      return ['mov', 'workshops', 'audit'];
+  }
+}
+
 export function formatRupiah(amount: number): string {
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
