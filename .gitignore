@@ -4,6 +4,12 @@ node_modules/
 # Build output
 dist/
 dist-ssr/
+dev-dist/
+
+# Runtime SQLite database & user uploads
+server/data/*.sqlite
+server/data/*.sqlite-*
+server/uploads/
 
 # Vite & PWA generated caches
 .vite/

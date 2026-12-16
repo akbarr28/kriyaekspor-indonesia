@@ -75,6 +75,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
   const qcInspections = useLiveQuery(() => db.qc_inspections.toArray(), []) ?? [];
   const batches = useLiveQuery(() => db.material_batches.toArray(), []) ?? [];
   const allPrivateCosts = useLiveQuery(() => db.workshop_private_costs.toArray(), []) ?? [];
+  const anonymizedMargins = useLiveQuery(() => db.anonymized_margins.toArray(), []) ?? [];
   const auditLogs =
     useLiveQuery(() => db.audit_logs.orderBy('created_at').reverse().toArray(), []) ?? [];
   const syncQueue =
@@ -252,6 +253,10 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
       movLocation === 'ALL' ? batches : batches.filter((b) => b.location === movLocation);
     const allowedWorkshopIds = new Set(fWorkshops.map((w) => w.id));
     const fCosts = allPrivateCosts.filter((c) => allowedWorkshopIds.has(c.workshop_id));
+    const fAnonMargins =
+      movLocation === 'ALL'
+        ? anonymizedMargins
+        : anonymizedMargins.filter((m) => m.location === movLocation);
 
     // 1. First-pass QC (%)
     const firstAttemptQc = fQc.filter((q) => q.attempt_no === 1);
@@ -304,7 +309,11 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
         : 0;
 
     // 6. Anonymized median net margin (%)
-    const medianMarginPct = computeMedian(fCosts.map((c) => c.net_margin_pct));
+    const marginSource =
+      fAnonMargins.length > 0
+        ? fAnonMargins.map((m) => m.net_margin_pct)
+        : fCosts.map((c) => c.net_margin_pct);
+    const medianMarginPct = computeMedian(marginSource);
 
     const items = [
       {
@@ -377,7 +386,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
         target100: 18,
         actual: medianMarginPct,
         lowerIsBetter: false,
-        note: `Agregat anonim dari ${fCosts.length} catatan privat (tanpa identitas bengkel/HPP)`,
+        note: `Agregat anonim dari ${marginSource.length} catatan margin bengkel`,
       },
     ];
 
@@ -386,7 +395,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
     ).length;
 
     return { items, passedThreshold };
-  }, [workshops, orders, qcInspections, batches, allPrivateCosts, movLocation]);
+  }, [workshops, orders, qcInspections, batches, allPrivateCosts, anonymizedMargins, movLocation]);
 
   // --- Handlers: Open Data Export (Anti Vendor Lock-in) ---
   const handleExportJson = async () => {
@@ -927,10 +936,8 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
                 })}
               </div>
 
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
-                <strong>Uji Pembuktian Demo:</strong> Coba ganti peran di pojok kanan atas ke{' '}
-                <strong>Dian Kusuma (Eksportir)</strong> atau <strong>Ibu Sari (Perajin Yogyakarta)</strong>{' '}
-                lalu buka kembali tab ini untuk membuktikan rincian HPP Anda 100% terisolasi.
+              <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs text-stone-600">
+                Data HPP dan margin di halaman ini hanya dapat diakses oleh akun pemilik <strong>{user.organization}</strong>.
               </div>
             </>
           ) : (
@@ -1164,8 +1171,7 @@ export const GovernanceAndMoreView: React.FC<Props> = ({
             {syncQueue.length === 0 ? (
               <div className="mt-3 flex items-center gap-2 rounded-xl bg-stone-50 p-3 text-xs text-stone-600">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Belum ada antrean offline. Aktifkan <strong>Simulasi Offline</strong> atau Mode
-                Pesawat lalu lakukan input QC / Batch / Kapasitas untuk menguji Outbox Pattern.
+                Seluruh transaksi sudah tersinkron dengan server. Perubahan yang dibuat saat offline akan muncul di daftar ini.
               </div>
             ) : (
               <div className="mt-3 max-h-48 space-y-2 overflow-y-auto">

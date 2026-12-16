@@ -1,5 +1,6 @@
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type Table } from 'dexie';
 import type {
+  AnonymizedMarginRow,
   AuditLog,
   Design,
   DesignAccessGrant,
@@ -30,92 +31,68 @@ import {
 } from './seedData';
 
 export class KriyaEksporDB extends Dexie {
-  workshops!: EntityTable<Workshop, 'id'>;
-  designs!: EntityTable<Design, 'id'>;
-  design_access_grants!: EntityTable<DesignAccessGrant, 'id'>;
-  suppliers!: EntityTable<Supplier, 'id'>;
-  material_batches!: EntityTable<MaterialBatch, 'id'>;
-  verification_records!: EntityTable<VerificationRecord, 'id'>;
-  orders!: EntityTable<Order, 'id'>;
-  work_allocations!: EntityTable<WorkAllocation, 'id'>;
-  qc_inspections!: EntityTable<QcInspection, 'id'>;
-  shipment_consolidations!: EntityTable<ShipmentConsolidation, 'id'>;
-  workshop_private_costs!: EntityTable<WorkshopPrivateCost, 'id'>;
-  audit_logs!: EntityTable<AuditLog, 'id'>;
-  sync_queue!: EntityTable<SyncQueueItem, 'id'>;
+  workshops!: Table<Workshop, string>;
+  designs!: Table<Design, string>;
+  design_access_grants!: Table<DesignAccessGrant, string>;
+  suppliers!: Table<Supplier, string>;
+  material_batches!: Table<MaterialBatch, string>;
+  verification_records!: Table<VerificationRecord, string>;
+  orders!: Table<Order, string>;
+  work_allocations!: Table<WorkAllocation, string>;
+  qc_inspections!: Table<QcInspection, string>;
+  shipment_consolidations!: Table<ShipmentConsolidation, string>;
+  workshop_private_costs!: Table<WorkshopPrivateCost, string>;
+  anonymized_margins!: Table<AnonymizedMarginRow, number>;
+  audit_logs!: Table<AuditLog, string>;
+  sync_queue!: Table<SyncQueueItem, string>;
 
   constructor() {
-    super('KriyaEksporIndonesiaDB_v1');
+    super('KriyaEksporOfflineDB');
     this.version(1).stores({
       workshops: 'id, location, is_active_30d, sync_status',
-      designs: 'id, designer_id, category, access_level',
+      designs: 'id, designer_id, access_level, location_origin',
       design_access_grants: 'id, design_id, requester_id, status',
       suppliers: 'id, scale, location, coaching_status',
-      material_batches: 'id, batch_code, supplier_id, workshop_id, doc_sha256_hash, verification_status, sync_status',
-      verification_records: 'id, batch_id, verifier_id, decision',
-      orders: 'id, order_code, exporter_id, primary_workshop_id, batch_id, status, location, sync_status',
+      material_batches:
+        'id, batch_code, supplier_id, workshop_id, location, verification_status, doc_sha256_hash, sync_status',
+      verification_records: 'id, batch_id, verifier_id, verified_at',
+      orders:
+        'id, order_code, exporter_id, primary_workshop_id, location, status, batch_id, consolidation_id, sync_status',
       work_allocations: 'id, order_id, workshop_id, status',
-      qc_inspections: 'id, order_id, workshop_id, passed, attempt_no, sync_status',
+      qc_inspections: 'id, order_id, workshop_id, location, attempt_no, passed, sync_status',
       shipment_consolidations: 'id, consolidation_code, origin_hub, status',
       workshop_private_costs: 'id, workshop_id, order_id, sync_status',
-      audit_logs: 'id, actor_id, actor_role, action, created_at',
-      sync_queue: 'id, entity, entity_id, status, created_at',
+      audit_logs: 'id, actor_id, actor_role, action, target_entity, created_at',
+      sync_queue: 'id, entity, status, created_at',
+    });
+
+    this.version(2).stores({
+      workshops: 'id, location, is_active_30d, sync_status',
+      designs: 'id, designer_id, access_level, location_origin',
+      design_access_grants: 'id, design_id, requester_id, status',
+      suppliers: 'id, scale, location, coaching_status',
+      material_batches:
+        'id, batch_code, supplier_id, workshop_id, location, verification_status, doc_sha256_hash, sync_status',
+      verification_records: 'id, batch_id, verifier_id, verified_at',
+      orders:
+        'id, order_code, exporter_id, primary_workshop_id, location, status, batch_id, consolidation_id, sync_status',
+      work_allocations: 'id, order_id, workshop_id, status',
+      qc_inspections: 'id, order_id, workshop_id, location, attempt_no, passed, sync_status',
+      shipment_consolidations: 'id, consolidation_code, origin_hub, status',
+      workshop_private_costs: 'id, workshop_id, order_id, sync_status',
+      anonymized_margins: '++id, location',
+      audit_logs: 'id, actor_id, actor_role, action, target_entity, created_at',
+      sync_queue: 'id, entity, status, created_at',
     });
   }
 }
 
 export const db = new KriyaEksporDB();
 
-let seedingPromise: Promise<void> | null = null;
-
 export async function seedDatabaseIfNeeded(): Promise<void> {
-  if (seedingPromise) return seedingPromise;
+  const existingCount = await db.workshops.count();
+  if (existingCount > 0) return;
 
-  seedingPromise = (async () => {
-    const count = await db.workshops.count();
-    if (count > 0) return;
-
-    await db.transaction(
-      'rw',
-      [
-        db.workshops,
-        db.designs,
-        db.design_access_grants,
-        db.suppliers,
-        db.material_batches,
-        db.verification_records,
-        db.orders,
-        db.work_allocations,
-        db.qc_inspections,
-        db.shipment_consolidations,
-        db.workshop_private_costs,
-        db.audit_logs,
-      ],
-      async () => {
-        await db.workshops.bulkPut(SEED_WORKSHOPS);
-        await db.designs.bulkPut(SEED_DESIGNS);
-        await db.design_access_grants.bulkPut(SEED_DESIGN_GRANTS);
-        await db.suppliers.bulkPut(SEED_SUPPLIERS);
-        await db.material_batches.bulkPut(SEED_BATCHES);
-        await db.verification_records.bulkPut(SEED_VERIFICATIONS);
-        await db.orders.bulkPut(SEED_ORDERS);
-        await db.work_allocations.bulkPut(SEED_WORK_ALLOCATIONS);
-        await db.qc_inspections.bulkPut(SEED_QC_INSPECTIONS);
-        await db.shipment_consolidations.bulkPut(SEED_CONSOLIDATIONS);
-        await db.workshop_private_costs.bulkPut(SEED_PRIVATE_COSTS);
-        await db.audit_logs.bulkPut(SEED_AUDIT_LOGS);
-      }
-    );
-  })();
-
-  try {
-    await seedingPromise;
-  } finally {
-    seedingPromise = null;
-  }
-}
-
-export async function resetDatabaseToSeed(): Promise<void> {
   await db.transaction(
     'rw',
     [
@@ -130,25 +107,10 @@ export async function resetDatabaseToSeed(): Promise<void> {
       db.qc_inspections,
       db.shipment_consolidations,
       db.workshop_private_costs,
+      db.anonymized_margins,
       db.audit_logs,
-      db.sync_queue,
     ],
     async () => {
-      await Promise.all([
-        db.workshops.clear(),
-        db.designs.clear(),
-        db.design_access_grants.clear(),
-        db.suppliers.clear(),
-        db.material_batches.clear(),
-        db.verification_records.clear(),
-        db.orders.clear(),
-        db.work_allocations.clear(),
-        db.qc_inspections.clear(),
-        db.shipment_consolidations.clear(),
-        db.workshop_private_costs.clear(),
-        db.audit_logs.clear(),
-        db.sync_queue.clear(),
-      ]);
       await db.workshops.bulkPut(SEED_WORKSHOPS);
       await db.designs.bulkPut(SEED_DESIGNS);
       await db.design_access_grants.bulkPut(SEED_DESIGN_GRANTS);
@@ -160,6 +122,11 @@ export async function resetDatabaseToSeed(): Promise<void> {
       await db.qc_inspections.bulkPut(SEED_QC_INSPECTIONS);
       await db.shipment_consolidations.bulkPut(SEED_CONSOLIDATIONS);
       await db.workshop_private_costs.bulkPut(SEED_PRIVATE_COSTS);
+      await db.anonymized_margins.bulkAdd([
+        { location: 'Jepara', net_margin_pct: 16.8 },
+        { location: 'Yogyakarta', net_margin_pct: 18.9 },
+        { location: 'Bali', net_margin_pct: 16.6 },
+      ]);
       await db.audit_logs.bulkPut(SEED_AUDIT_LOGS);
     }
   );

@@ -20,22 +20,27 @@ export type VerificationStatus =
 
 export type OrderStatus =
   | 'PENAWARAN'
+  | 'NEGOSIASI'
+  | 'DITOLAK'
   | 'DITERIMA'
+  | 'BAHAN_SIAP'
   | 'PRODUKSI'
   | 'PENGERINGAN'
   | 'SIAP_QC'
+  | 'REWORK'
   | 'LULUS_QC'
   | 'TERKIRIM';
 
 export interface UserAccount {
   id: string;
+  email?: string;
   name: string;
   title: string;
   organization: string;
   role: UserRole;
   location: PilotLocation;
-  workshop_id?: string;
-  supplier_id?: string;
+  workshop_id?: string | null;
+  supplier_id?: string | null;
   avatar_initials: string;
 }
 
@@ -49,6 +54,7 @@ export interface Workshop {
   used_capacity_units: number;
   is_active_30d: boolean;
   has_new_buyer_12m: boolean;
+  version?: number;
   sync_status: SyncStatus;
   updated_at: string;
 }
@@ -63,6 +69,8 @@ export interface Design {
   public_summary: string;
   dimensions_public: string;
   access_level: 'RESTRICTED' | 'OPEN';
+  thumbnail_url?: string;
+  blueprint_url?: string;
   blueprint_specs: {
     wood_grade: string;
     moisture_max_pct: number;
@@ -72,7 +80,9 @@ export interface Design {
     cad_filename: string;
     secret_notes: string;
   };
+  version?: number;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface DesignAccessGrant {
@@ -82,7 +92,7 @@ export interface DesignAccessGrant {
   requester_name: string;
   requester_role: UserRole;
   purpose: string;
-  status: 'REQUESTED' | 'APPROVED' | 'REJECTED';
+  status: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'REVOKED';
   watermark_code: string;
   approved_by?: string;
   expires_at?: string;
@@ -101,6 +111,8 @@ export interface Supplier {
   next_clinic_date?: string;
   docs_completed: string[];
   docs_missing: string[];
+  version?: number;
+  updated_at?: string;
 }
 
 export interface MaterialBatch {
@@ -115,14 +127,17 @@ export interface MaterialBatch {
   material_type: string;
   volume_m3: number;
   doc_filename: string;
+  doc_file_url?: string;
   doc_sha256_hash: string;
   is_partial_doc: boolean;
   verification_status: VerificationStatus;
   verifier_notes?: string;
   verified_by?: string;
   verified_at?: string;
+  version?: number;
   sync_status: SyncStatus;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface VerificationRecord {
@@ -152,6 +167,7 @@ export interface WorkAllocation {
   location: PilotLocation;
   allocated_qty: number;
   status: 'DITUGASKAN' | 'PROSES' | 'SELESAI';
+  updated_at?: string;
 }
 
 export interface Order {
@@ -174,12 +190,14 @@ export interface Order {
   spec_version: number;
   spec_revisions: OrderSpecRevision[];
   agreed_price_total: number;
+  negotiation_notes?: string;
   status: OrderStatus;
   drying_days_required: number;
   lead_time_days: number;
   ordered_at: string;
   target_ship_date: string;
   shipped_at?: string;
+  version?: number;
   sync_status: SyncStatus;
   updated_at: string;
 }
@@ -198,6 +216,7 @@ export interface QcInspection {
   check_spec_match: boolean;
   passed: boolean;
   notes: string;
+  photo_url?: string;
   inspector_id: string;
   inspector_name: string;
   sync_status: SyncStatus;
@@ -215,12 +234,9 @@ export interface ShipmentConsolidation {
   status: 'TERJADWAL' | 'MUAT' | 'BERANGKAT';
   created_by: string;
   created_at: string;
+  updated_at?: string;
 }
 
-/**
- * TIER 3 — STRICTLY PRIVATE TO OWNER WORKSHOP
- * Eksportir, Pemasok, Desainer, dan bengkel pesaing DILARANG mengakses entitas ini.
- */
 export interface WorkshopPrivateCost {
   id: string;
   workshop_id: string;
@@ -231,8 +247,16 @@ export interface WorkshopPrivateCost {
   overhead_cost: number;
   revenue_received: number;
   net_margin_pct: number;
+  notes?: string;
+  version?: number;
   updated_at: string;
   sync_status: SyncStatus;
+}
+
+export interface AnonymizedMarginRow {
+  id?: number;
+  location: PilotLocation;
+  net_margin_pct: number;
 }
 
 export interface AuditLog {
@@ -243,22 +267,32 @@ export interface AuditLog {
   action:
     | 'VIEW_DESIGN_FULL'
     | 'DOWNLOAD_WATERMARK'
+    | 'CREATE_DESIGN'
+    | 'UPDATE_DESIGN'
     | 'REQUEST_DESIGN_ACCESS'
     | 'APPROVE_DESIGN_GRANT'
     | 'REJECT_DESIGN_GRANT'
+    | 'REVOKE_DESIGN_GRANT'
     | 'CREATE_BATCH_HASH'
+    | 'REVISE_BATCH_DOC'
     | 'DUPLICATE_HASH_BLOCKED'
     | 'VERIFY_BATCH'
     | 'CREATE_ORDER'
+    | 'DECIDE_ORDER'
     | 'UPDATE_SPEC'
     | 'APPROVE_SPEC'
     | 'QC_SUBMIT'
     | 'WORK_ALLOCATION'
     | 'CONSOLIDATION_CREATED'
+    | 'CONSOLIDATION_UPDATED'
     | 'UPDATE_WORKSHOP_CAPACITY'
+    | 'CREATE_WORKSHOP'
     | 'UPDATE_PRIVATE_HPP'
+    | 'DELETE_PRIVATE_HPP'
+    | 'UPDATE_CLINIC'
     | 'SYNC_PUSH'
-    | 'EXPORT_MOV_DATA';
+    | 'EXPORT_MOV_DATA'
+    | 'LOGIN';
   target_entity: string;
   target_id: string;
   summary: string;
@@ -270,9 +304,11 @@ export interface SyncQueueItem {
   entity: string;
   entity_id: string;
   operation: 'CREATE' | 'UPDATE';
+  base_version?: number;
   summary: string;
   payload_json: string;
-  status: 'PENDING' | 'SYNCED';
+  status: 'PENDING' | 'SYNCED' | 'CONFLICT';
+  conflict_message?: string;
   created_at: string;
   synced_at?: string;
 }

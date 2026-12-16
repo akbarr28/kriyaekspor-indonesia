@@ -1,6 +1,131 @@
 import { db } from '../db/database';
+import { apiRequest } from './apiClient';
 import { generateUuid } from './cryptoService';
-import type { AuditLog, SyncQueueItem, UserAccount } from '../types';
+import type {
+  AnonymizedMarginRow,
+  AuditLog,
+  Design,
+  DesignAccessGrant,
+  MaterialBatch,
+  Order,
+  QcInspection,
+  ShipmentConsolidation,
+  Supplier,
+  SyncQueueItem,
+  UserAccount,
+  VerificationRecord,
+  WorkAllocation,
+  Workshop,
+  WorkshopPrivateCost,
+} from '../types';
+
+export interface ServerSnapshot {
+  server_time: string;
+  workshops: Workshop[];
+  designs: Design[];
+  design_access_grants: DesignAccessGrant[];
+  suppliers: Supplier[];
+  material_batches: MaterialBatch[];
+  verification_records: VerificationRecord[];
+  orders: Order[];
+  work_allocations: WorkAllocation[];
+  qc_inspections: QcInspection[];
+  shipment_consolidations: ShipmentConsolidation[];
+  workshop_private_costs: WorkshopPrivateCost[];
+  anonymized_margins: AnonymizedMarginRow[];
+  audit_logs: AuditLog[];
+}
+
+export async function applySnapshotToIndexedDB(snapshot: ServerSnapshot): Promise<void> {
+  // Preserve any pending local offline mutations from being overwritten prematurely
+  const pendingItems = await db.sync_queue.where('status').equals('PENDING').toArray();
+  const pendingIdsByEntity = new Map<string, Set<string>>();
+  for (const item of pendingItems) {
+    if (!pendingIdsByEntity.has(item.entity)) pendingIdsByEntity.set(item.entity, new Set());
+    pendingIdsByEntity.get(item.entity)!.add(item.entity_id);
+  }
+
+  await db.transaction(
+    'rw',
+    [
+      db.workshops,
+      db.designs,
+      db.design_access_grants,
+      db.suppliers,
+      db.material_batches,
+      db.verification_records,
+      db.orders,
+      db.work_allocations,
+      db.qc_inspections,
+      db.shipment_consolidations,
+      db.workshop_private_costs,
+      db.anonymized_margins,
+      db.audit_logs,
+    ],
+    async () => {
+      const pendingWorkshops = pendingIdsByEntity.get('workshops') ?? new Set();
+      await db.workshops.bulkPut(snapshot.workshops.filter((w) => !pendingWorkshops.has(w.id)));
+
+      await db.designs.clear();
+      await db.designs.bulkPut(snapshot.designs);
+
+      await db.design_access_grants.clear();
+      await db.design_access_grants.bulkPut(snapshot.design_access_grants);
+
+      await db.suppliers.clear();
+      await db.suppliers.bulkPut(snapshot.suppliers);
+
+      const pendingBatches = pendingIdsByEntity.get('material_batches') ?? new Set();
+      await db.material_batches.bulkPut(
+        snapshot.material_batches.filter((b) => !pendingBatches.has(b.id))
+      );
+
+      await db.verification_records.clear();
+      await db.verification_records.bulkPut(snapshot.verification_records);
+
+      const pendingOrders = pendingIdsByEntity.get('orders') ?? new Set();
+      await db.orders.bulkPut(snapshot.orders.filter((o) => !pendingOrders.has(o.id)));
+
+      await db.work_allocations.clear();
+      await db.work_allocations.bulkPut(snapshot.work_allocations);
+
+      const pendingQc = pendingIdsByEntity.get('qc_inspections') ?? new Set();
+      await db.qc_inspections.bulkPut(snapshot.qc_inspections.filter((q) => !pendingQc.has(q.id)));
+
+      await db.shipment_consolidations.clear();
+      await db.shipment_consolidations.bulkPut(snapshot.shipment_consolidations);
+
+      // Strict Tier-3 isolation: always replace local private costs with what the server authorized
+      const pendingCosts = pendingIdsByEntity.get('workshop_private_costs') ?? new Set();
+      if (pendingCosts.size === 0) {
+        await db.workshop_private_costs.clear();
+        await db.workshop_private_costs.bulkPut(snapshot.workshop_private_costs);
+      } else {
+        await db.workshop_private_costs.bulkPut(
+          snapshot.workshop_private_costs.filter((c) => !pendingCosts.has(c.id))
+        );
+      }
+
+      await db.anonymized_margins.clear();
+      if (snapshot.anonymized_margins?.length) {
+        await db.anonymized_margins.bulkAdd(snapshot.anonymized_margins);
+      }
+
+      await db.audit_logs.clear();
+      await db.audit_logs.bulkPut(snapshot.audit_logs);
+    }
+  );
+}
+
+export async function pullSnapshotFromServer(): Promise<{ online: boolean; serverTime?: string }> {
+  try {
+    const snapshot = await apiRequest<ServerSnapshot>('/api/sync/snapshot');
+    await applySnapshotToIndexedDB(snapshot);
+    return { online: true, serverTime: snapshot.server_time };
+  } catch {
+    return { online: false };
+  }
+}
 
 export async function recordAuditLog(params: {
   user: UserAccount;
@@ -26,77 +151,121 @@ export async function enqueueOfflineMutation(params: {
   entity: string;
   entity_id: string;
   operation: 'CREATE' | 'UPDATE';
+  base_version?: number;
   summary: string;
   payload: unknown;
   isOffline: boolean;
 }): Promise<'SYNCED' | 'PENDING'> {
   const now = new Date().toISOString();
-  if (!params.isOffline) {
-    return 'SYNCED';
-  }
   const item: SyncQueueItem = {
     id: generateUuid(),
     entity: params.entity,
     entity_id: params.entity_id,
     operation: params.operation,
+    base_version: params.base_version,
     summary: params.summary,
     payload_json: JSON.stringify(params.payload),
     status: 'PENDING',
     created_at: now,
   };
-  await db.sync_queue.add(item);
-  return 'PENDING';
+
+  if (params.isOffline) {
+    await db.sync_queue.add(item);
+    return 'PENDING';
+  }
+
+  // Try immediate push to Express + SQLite server; fall back to offline queue if unreachable
+  try {
+    const resp = await apiRequest<{
+      results: { id: string; status: 'SYNCED' | 'CONFLICT' | 'ERROR'; message?: string }[];
+      snapshot?: ServerSnapshot;
+    }>('/api/sync/push', {
+      method: 'POST',
+      body: {
+        mutations: [
+          {
+            id: item.id,
+            entity: item.entity,
+            entity_id: item.entity_id,
+            operation: item.operation,
+            base_version: item.base_version,
+            summary: item.summary,
+            payload: params.payload,
+          },
+        ],
+      },
+    });
+    const r = resp.results?.[0];
+    if (r?.status === 'CONFLICT') {
+      item.status = 'CONFLICT';
+      item.conflict_message = r.message;
+      await db.sync_queue.add(item);
+      return 'PENDING';
+    }
+    if (resp.snapshot) {
+      await applySnapshotToIndexedDB(resp.snapshot);
+    }
+    return 'SYNCED';
+  } catch {
+    await db.sync_queue.add(item);
+    return 'PENDING';
+  }
 }
 
-export async function processSyncQueue(user: UserAccount): Promise<number> {
+export async function processSyncQueue(
+  _user: UserAccount
+): Promise<{ synced: number; conflicts: number; reachable: boolean }> {
   const pendingItems = await db.sync_queue.where('status').equals('PENDING').sortBy('created_at');
-  if (pendingItems.length === 0) return 0;
+  if (pendingItems.length === 0) {
+    const pull = await pullSnapshotFromServer();
+    return { synced: 0, conflicts: 0, reachable: pull.online };
+  }
 
-  const syncedAt = new Date().toISOString();
+  try {
+    const payloadMutations = pendingItems.map((item) => ({
+      id: item.id,
+      entity: item.entity,
+      entity_id: item.entity_id,
+      operation: item.operation,
+      base_version: item.base_version,
+      summary: item.summary,
+      payload: JSON.parse(item.payload_json),
+    }));
 
-  await db.transaction(
-    'rw',
-    [
-      db.sync_queue,
-      db.workshops,
-      db.material_batches,
-      db.orders,
-      db.qc_inspections,
-      db.workshop_private_costs,
-      db.audit_logs,
-    ],
-    async () => {
-      for (const item of pendingItems) {
-        await db.sync_queue.update(item.id, { status: 'SYNCED', synced_at: syncedAt });
+    const resp = await apiRequest<{
+      results: { id: string; status: 'SYNCED' | 'CONFLICT' | 'ERROR'; message?: string }[];
+      synced_count: number;
+      conflict_count: number;
+      snapshot?: ServerSnapshot;
+    }>('/api/sync/push', {
+      method: 'POST',
+      body: { mutations: payloadMutations },
+    });
 
-        if (item.entity === 'workshops') {
-          await db.workshops.update(item.entity_id, { sync_status: 'SYNCED' });
-        } else if (item.entity === 'material_batches') {
-          await db.material_batches.update(item.entity_id, { sync_status: 'SYNCED' });
-        } else if (item.entity === 'orders') {
-          await db.orders.update(item.entity_id, { sync_status: 'SYNCED' });
-        } else if (item.entity === 'qc_inspections') {
-          await db.qc_inspections.update(item.entity_id, { sync_status: 'SYNCED' });
-        } else if (item.entity === 'workshop_private_costs') {
-          await db.workshop_private_costs.update(item.entity_id, { sync_status: 'SYNCED' });
-        }
+    const syncedAt = new Date().toISOString();
+    for (const r of resp.results) {
+      if (r.status === 'SYNCED') {
+        await db.sync_queue.update(r.id, { status: 'SYNCED', synced_at: syncedAt });
+      } else if (r.status === 'CONFLICT') {
+        await db.sync_queue.update(r.id, {
+          status: 'CONFLICT',
+          conflict_message: r.message ?? 'Terjadi konflik versi dengan data server.',
+        });
       }
-
-      await db.audit_logs.add({
-        id: generateUuid(),
-        actor_id: user.id,
-        actor_name: user.name,
-        actor_role: user.role,
-        action: 'SYNC_PUSH',
-        target_entity: 'sync_queue',
-        target_id: `BATCH-${pendingItems.length}`,
-        summary: `Sinkronisasi otomatis berhasil: ${pendingItems.length} transaksi offline tersinkron ke server (0 konflik).`,
-        created_at: syncedAt,
-      });
     }
-  );
 
-  return pendingItems.length;
+    if (resp.snapshot) {
+      await applySnapshotToIndexedDB(resp.snapshot);
+    }
+
+    return {
+      synced: resp.synced_count,
+      conflicts: resp.conflict_count,
+      reachable: true,
+    };
+  } catch {
+    return { synced: 0, conflicts: 0, reachable: false };
+  }
 }
 
 export function triggerFileDownload(filename: string, content: string, mimeType: string): void {

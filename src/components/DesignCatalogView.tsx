@@ -107,11 +107,11 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
 
   return (
     <div className="space-y-4">
-      {/* IP Defense Header */}
-      <div className="flex items-start gap-2.5 rounded-2xl border border-purple-200 bg-purple-50 p-3.5 text-xs text-purple-950">
-        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-purple-700" />
+      {/* IP Access Notice */}
+      <div className="flex items-start gap-2.5 rounded-2xl border border-stone-200 bg-white p-3.5 text-xs text-stone-700">
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
         <div>
-          <strong>Proteksi Hak Kekayaan Intelektual Desain (Tier 2 — ADR-02):</strong> Metadata katalog terbuka untuk pemasaran, namun <strong>berkas blueprint penuh terkunci</strong>. Akses hanya diberikan atas persetujuan Desainer, disertai <strong>Dynamic Watermark</strong> identitas pemohon dan tercatat permanen di <strong>Audit Log</strong>.
+          Metadata katalog dapat dilihat seluruh mitra. Berkas blueprint penuh berstatus <strong>Terbatas</strong> memerlukan persetujuan Desainer dan dibubuhi watermark identitas pengunduh secara otomatis.
         </div>
       </div>
 
@@ -124,7 +124,7 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
           </h3>
           {pendingForDesigner.length === 0 ? (
             <p className="mt-1.5 text-xs text-stone-500">
-              Tidak ada permintaan akses baru. (Tip Demo: Login sebagai Eksportir dan klik "Ajukan Akses" pada desain terkunci, lalu kembali ke akun Desainer ini).
+              Belum ada permintaan akses berkas desain yang menunggu persetujuan.
             </p>
           ) : (
             <div className="mt-3 space-y-2.5">

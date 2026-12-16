@@ -41,10 +41,14 @@ const ORDER_STATUS_NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
 
 const STATUS_BADGE: Record<OrderStatus, string> = {
   PENAWARAN: 'bg-stone-100 text-stone-700',
+  NEGOSIASI: 'bg-amber-100 text-amber-900',
+  DITOLAK: 'bg-rose-100 text-rose-800',
   DITERIMA: 'bg-sky-100 text-sky-800',
+  BAHAN_SIAP: 'bg-cyan-100 text-cyan-900',
   PRODUKSI: 'bg-indigo-100 text-indigo-800',
   PENGERINGAN: 'bg-amber-100 text-amber-900',
   SIAP_QC: 'bg-orange-100 text-orange-900 ring-1 ring-orange-300',
+  REWORK: 'bg-rose-100 text-rose-900 ring-1 ring-rose-300',
   LULUS_QC: 'bg-emerald-100 text-emerald-900 ring-1 ring-emerald-300',
   TERKIRIM: 'bg-emerald-800 text-white',
 };

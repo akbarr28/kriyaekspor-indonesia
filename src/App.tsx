@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   BarChart3,
-  BookOpenCheck,
   CheckCircle2,
   ChevronDown,
   CloudOff,
@@ -16,17 +15,17 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { db, resetDatabaseToSeed, seedDatabaseIfNeeded } from './db/database';
+import { db, seedDatabaseIfNeeded } from './db/database';
 import { DEMO_ACCOUNTS } from './db/seedData';
+import { setActiveUserHeaderId } from './services/apiClient';
 import { ROLE_COLORS, ROLE_LABELS } from './services/rbacService';
-import { processSyncQueue } from './services/syncService';
+import { processSyncQueue, pullSnapshotFromServer } from './services/syncService';
 import type { UserAccount } from './types';
 import { HomeView } from './components/HomeView';
 import { OrdersAndQcView } from './components/OrdersAndQcView';
 import { BatchesAndLegalityView } from './components/BatchesAndLegalityView';
 import { DesignCatalogView } from './components/DesignCatalogView';
 import { GovernanceAndMoreView } from './components/GovernanceAndMoreView';
-import { DemoGuideModal } from './components/DemoGuideModal';
 
 type MainTab = 'home' | 'orders' | 'batches' | 'designs' | 'more';
 
@@ -45,16 +44,14 @@ export default function App() {
   const [targetSubtab, setTargetSubtab] = useState<string | undefined>(undefined);
   const [navNonce, setNavNonce] = useState(0);
 
-  // Offline state: real navigator.onLine OR manual simulation toggle
   const [browserOnline, setBrowserOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [simulatedOffline, setSimulatedOffline] = useState<boolean>(false);
-  const isOffline = !browserOnline || simulatedOffline;
+  const [serverReachable, setServerReachable] = useState<boolean>(true);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const isOffline = !browserOnline || !serverReachable;
 
-  // UI Overlays
   const [showRoleMenu, setShowRoleMenu] = useState(false);
-  const [showDemoGuide, setShowDemoGuide] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -63,23 +60,40 @@ export default function App() {
     if (toastTimerRef.current) {
       window.clearTimeout(toastTimerRef.current);
     }
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 4200);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 4000);
   }, []);
 
-  // Initialize IndexedDB seed data
+  // Initialize local IndexedDB fallback & pull live SQLite snapshot when reachable
   useEffect(() => {
-    seedDatabaseIfNeeded().then(() => setDbReady(true));
-  }, []);
+    let active = true;
+    setActiveUserHeaderId(activeUser.id);
+    (async () => {
+      await seedDatabaseIfNeeded();
+      const pull = await pullSnapshotFromServer();
+      if (!active) return;
+      setServerReachable(pull.online);
+      setDbReady(true);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [activeUser.id]);
 
-  // Listen to real browser online/offline events (Airplane Mode on Mobile)
+  // Listen to browser network events
   useEffect(() => {
-    const handleOnline = () => {
+    const handleOnline = async () => {
       setBrowserOnline(true);
-      showToast('Koneksi perangkat kembali ONLINE.');
+      const res = await processSyncQueue(activeUser);
+      setServerReachable(res.reachable);
+      if (res.synced > 0) {
+        showToast(`Koneksi kembali online. ${res.synced} transaksi tersinkron ke server.`);
+      } else if (res.conflicts > 0) {
+        showToast(`Koneksi online, namun terdapat ${res.conflicts} konflik sinkronisasi.`);
+      }
     };
     const handleOffline = () => {
       setBrowserOnline(false);
-      showToast('Perangkat masuk mode OFFLINE. Data disimpan di IndexedDB lokal.');
+      showToast('Koneksi terputus. Perubahan akan disimpan di penyimpanan lokal.');
     };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -87,32 +101,35 @@ export default function App() {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [showToast]);
+  }, [activeUser, showToast]);
 
   const pendingSyncCount =
     useLiveQuery(() => db.sync_queue.where('status').equals('PENDING').count(), []) ?? 0;
 
   const handleSyncNow = useCallback(async () => {
-    if (isOffline) {
-      showToast('Masih offline. Matikan Mode Pesawat / Simulasi Offline untuk menyinkronkan.');
+    if (!browserOnline) {
+      showToast('Perangkat sedang offline. Sambungkan internet untuk sinkronisasi.');
       return;
     }
-    const count = await processSyncQueue(activeUser);
-    if (count > 0) {
-      showToast(`Auto-Sync berhasil! ${count} transaksi offline tersinkronisasi (0 konflik).`);
-    } else {
-      showToast('Semua data sudah sinkron.');
+    setIsSyncing(true);
+    try {
+      const res = await processSyncQueue(activeUser);
+      setServerReachable(res.reachable);
+      if (!res.reachable) {
+        showToast('Server belum dapat dijangkau. Data tetap aman di perangkat.');
+      } else if (res.conflicts > 0) {
+        showToast(
+          `${res.synced} transaksi tersinkron, ${res.conflicts} konflik perlu ditinjau di Audit & Sync.`
+        );
+      } else if (res.synced > 0) {
+        showToast(`Sinkronisasi selesai (${res.synced} transaksi terkirim ke server).`);
+      } else {
+        showToast('Data perangkat sudah mutakhir dengan server.');
+      }
+    } finally {
+      setIsSyncing(false);
     }
-  }, [isOffline, activeUser, showToast]);
-
-  // Automatically flush offline outbox when returning online
-  const prevOfflineRef = useRef(isOffline);
-  useEffect(() => {
-    if (prevOfflineRef.current && !isOffline && pendingSyncCount > 0) {
-      handleSyncNow();
-    }
-    prevOfflineRef.current = isOffline;
-  }, [isOffline, pendingSyncCount, handleSyncNow]);
+  }, [browserOnline, activeUser, showToast]);
 
   const handleNavigate = (tab: string, subtab?: string) => {
     if (tab === 'home' || tab === 'orders' || tab === 'batches' || tab === 'designs' || tab === 'more') {
@@ -124,42 +141,27 @@ export default function App() {
   };
 
   const handleSelectRole = (account: UserAccount) => {
+    setActiveUserHeaderId(account.id);
     setActiveUser(account);
     setShowRoleMenu(false);
-    showToast(`Beralih peran ke ${account.name} (${ROLE_LABELS[account.role]}).`);
-  };
-
-  const handleJumpScenario = (account: UserAccount, tab: string, subtab?: string) => {
-    setActiveUser(account);
-    handleNavigate(tab, subtab);
-    showToast(`Skenario dibuka sebagai ${account.name} (${ROLE_LABELS[account.role]}).`);
-  };
-
-  const handleResetSeed = async () => {
-    await resetDatabaseToSeed();
-    setSimulatedOffline(false);
-    setActiveUser(DEMO_ACCOUNTS[0]);
-    handleNavigate('home');
-    showToast('Database lokal direset ke Data Awal (Seed Pilot Jepara/Yogyakarta/Bali).');
+    showToast(`Masuk sebagai ${account.name} (${ROLE_LABELS[account.role]}).`);
   };
 
   if (!dbReady) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-stone-50 p-6 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-900 text-amber-400 shadow-lg">
-          <Shield className="h-7 w-7 animate-pulse" />
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-900 text-amber-400">
+          <Shield className="h-6 w-6 animate-pulse" />
         </div>
-        <h1 className="mt-4 text-lg font-bold text-stone-900">Menyiapkan KriyaEkspor PWA...</h1>
-        <p className="mt-1 text-xs text-stone-500">
-          Memuat IndexedDB offline &amp; data awal pilot 3 wilayah
-        </p>
+        <h1 className="mt-4 text-base font-bold text-stone-900">Memuat KriyaEkspor...</h1>
+        <p className="mt-1 text-xs text-stone-500">Menyinkronkan data lokal &amp; server</p>
       </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-stone-100/80 pb-20 md:flex md:pb-0">
-      {/* ================= DESKTOP SIDEBAR ================= */}
+      {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-stone-200 bg-white md:sticky md:top-0 md:flex md:h-screen">
         <div className="border-b border-stone-200 bg-emerald-950 p-4 text-white">
           <div className="flex items-center gap-2.5">
@@ -168,7 +170,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-sm font-extrabold tracking-tight">KriyaEkspor</h1>
-              <p className="text-[11px] text-emerald-200">Offline-First Export PWA</p>
+              <p className="text-[11px] text-emerald-200">Manajemen Rantai Pasok Ekspor</p>
             </div>
           </div>
         </div>
@@ -190,37 +192,25 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="space-y-2 border-t border-stone-200 p-3">
-          <button
-            onClick={() => setShowDemoGuide(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-3 py-2.5 text-xs font-bold text-stone-950 shadow-2xs hover:bg-amber-300"
-          >
-            <BookOpenCheck className="h-4 w-4" />
-            Panduan Demo 6 Skenario
-          </button>
-          <p className="text-center text-[10px] text-stone-400">
-            Pilot: Jepara · Yogyakarta · Bali
-          </p>
+        <div className="border-t border-stone-200 p-3 text-center text-[11px] text-stone-500">
+          Sentra: Jepara · Yogyakarta · Bali
         </div>
       </aside>
 
-      {/* ================= MAIN CONTENT WRAPPER ================= */}
+      {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Top Header */}
         <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur-sm">
           <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
-            {/* Mobile Brand */}
             <div className="flex items-center gap-2 md:hidden">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-900 text-xs font-black text-amber-400">
                 KE
               </div>
               <div className="leading-tight">
                 <span className="block text-sm font-extrabold text-stone-900">KriyaEkspor</span>
-                <span className="block text-[10px] text-stone-500">PWA Offline-First</span>
+                <span className="block text-[10px] text-stone-500">{activeUser.location}</span>
               </div>
             </div>
 
-            {/* Desktop Page Indicator */}
             <div className="hidden items-center gap-2 md:flex">
               <span className="text-sm font-bold text-stone-900">
                 {NAV_ITEMS.find((n) => n.id === activeTab)?.label}
@@ -230,61 +220,35 @@ export default function App() {
               </span>
             </div>
 
-            {/* Right Controls: Offline Toggle, Demo Guide (mobile), Role Switcher */}
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              {/* Online / Offline Toggle Button */}
+            <div className="flex items-center gap-2">
               <button
-                onClick={() => {
-                  if (!browserOnline) {
-                    showToast('Browser dalam mode offline nyata (Airplane Mode).');
-                    return;
-                  }
-                  setSimulatedOffline((prev) => {
-                    const next = !prev;
-                    showToast(
-                      next
-                        ? 'Simulasi Offline AKTIF — transaksi baru masuk Outbox IndexedDB.'
-                        : 'Simulasi Offline DIMATIKAN — kembali Online.'
-                    );
-                    return next;
-                  });
-                }}
-                title="Klik untuk menguji mode offline (Simulasi Sinyal Lemah)"
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                onClick={handleSyncNow}
+                disabled={isSyncing}
+                title="Klik untuk menyinkronkan data dengan server"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                   isOffline
-                    ? 'border-amber-400 bg-amber-100 text-amber-950'
+                    ? 'border-amber-300 bg-amber-50 text-amber-900'
                     : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                 }`}
               >
-                {isOffline ? (
-                  <>
-                    <WifiOff className="h-3.5 w-3.5 text-amber-700" />
-                    <span>Offline</span>
-                  </>
+                {isSyncing ? (
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                ) : isOffline ? (
+                  <WifiOff className="h-3.5 w-3.5 text-amber-700" />
                 ) : (
-                  <>
-                    <Wifi className="h-3.5 w-3.5 text-emerald-700" />
-                    <span className="hidden sm:inline">Online</span>
-                  </>
+                  <Wifi className="h-3.5 w-3.5 text-emerald-700" />
                 )}
+                <span className="hidden sm:inline">
+                  {isSyncing ? 'Menyinkronkan...' : isOffline ? 'Offline' : 'Terhubung'}
+                </span>
                 {pendingSyncCount > 0 && (
-                  <span className="ml-0.5 rounded-full bg-amber-600 px-1.5 py-0.2 text-[10px] text-white">
+                  <span className="rounded-full bg-amber-600 px-1.5 py-0.2 text-[10px] font-bold text-white">
                     {pendingSyncCount}
                   </span>
                 )}
               </button>
 
-              {/* Demo Guide Button (Mobile) */}
-              <button
-                onClick={() => setShowDemoGuide(true)}
-                title="Panduan Demo 6 Skenario"
-                className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-stone-950 hover:bg-amber-300 md:hidden"
-              >
-                <BookOpenCheck className="h-3.5 w-3.5" />
-                <span>Demo</span>
-              </button>
-
-              {/* Quick Actor / Role Switcher */}
+              {/* Account Switcher (akan diganti dengan halaman Login penuh di Tahap 2) */}
               <div className="relative">
                 <button
                   onClick={() => setShowRoleMenu((v) => !v)}
@@ -294,7 +258,7 @@ export default function App() {
                     {activeUser.avatar_initials}
                   </span>
                   <div className="hidden leading-tight sm:block">
-                    <span className="block max-w-[115px] truncate text-[11px] font-bold text-stone-900">
+                    <span className="block max-w-[120px] truncate text-[11px] font-bold text-stone-900">
                       {activeUser.name}
                     </span>
                     <span className="block text-[9px] font-semibold text-emerald-800">
@@ -306,19 +270,13 @@ export default function App() {
 
                 {showRoleMenu && (
                   <>
-                    <div
-                      className="fixed inset-0 z-40"
-                      onClick={() => setShowRoleMenu(false)}
-                    />
+                    <div className="fixed inset-0 z-40" onClick={() => setShowRoleMenu(false)} />
                     <div className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl">
                       <div className="border-b border-stone-100 bg-stone-50 px-3.5 py-2.5">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-stone-900">
                           <Users className="h-3.5 w-3.5 text-emerald-700" />
-                          Ganti Aktor Demo (7 Peran RBAC)
+                          Ganti Akun Pengguna
                         </div>
-                        <p className="text-[10px] text-stone-500">
-                          Uji hak akses &amp; isolasi data antar-aktor secara instan
-                        </p>
                       </div>
                       <div className="max-h-80 divide-y divide-stone-100 overflow-y-auto">
                         {DEMO_ACCOUNTS.map((acc) => {
@@ -365,32 +323,28 @@ export default function App() {
             </div>
           </div>
 
-          {/* Offline Status Strip */}
           {isOffline && (
-            <div className="flex items-center justify-center gap-2 bg-amber-500 px-3 py-1 text-[11px] font-bold text-stone-950">
+            <div className="flex items-center justify-center gap-2 bg-amber-500 px-3 py-1 text-[11px] font-semibold text-stone-950">
               <CloudOff className="h-3.5 w-3.5" />
               <span>
-                Mode Offline Aktif — Perubahan disimpan aman di IndexedDB ({pendingSyncCount} antre
-                sync)
+                Mode Offline — Perubahan disimpan di perangkat ({pendingSyncCount} menunggu sinkronisasi)
               </span>
             </div>
           )}
 
-          {/* Pending Sync Strip when back online */}
           {!isOffline && pendingSyncCount > 0 && (
             <div className="flex items-center justify-center gap-2 bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white">
-              <span>{pendingSyncCount} data offline siap disinkronkan</span>
+              <span>{pendingSyncCount} perubahan lokal belum terkirim ke server</span>
               <button
                 onClick={handleSyncNow}
                 className="inline-flex items-center gap-1 rounded bg-white/20 px-2 py-0.5 font-bold hover:bg-white/30"
               >
-                <RefreshCw className="h-3 w-3" /> Sync
+                <RefreshCw className="h-3 w-3" /> Sinkronkan
               </button>
             </div>
           )}
         </header>
 
-        {/* Main Scrollable Content */}
         <main className="mx-auto w-full max-w-4xl flex-1 px-3 py-4 sm:px-5">
           {activeTab === 'home' && (
             <HomeView
@@ -399,7 +353,6 @@ export default function App() {
               pendingSyncCount={pendingSyncCount}
               onSyncNow={handleSyncNow}
               onNavigate={handleNavigate}
-              onOpenDemoGuide={() => setShowDemoGuide(true)}
             />
           )}
 
@@ -440,7 +393,7 @@ export default function App() {
         </main>
       </div>
 
-      {/* ================= MOBILE BOTTOM NAVIGATION ================= */}
+      {/* Mobile Bottom Navigation */}
       <nav className="fixed right-0 bottom-0 left-0 z-30 border-t border-stone-200 bg-white/95 backdrop-blur-sm md:hidden">
         <div className="grid grid-cols-5">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
@@ -467,7 +420,6 @@ export default function App() {
         </div>
       </nav>
 
-      {/* ================= TOAST NOTIFICATION ================= */}
       {toast && (
         <div className="fixed right-3 bottom-20 left-3 z-50 mx-auto max-w-md md:bottom-5">
           <div className="flex items-center gap-2 rounded-xl border border-emerald-700 bg-emerald-950 px-4 py-3 text-xs font-medium text-white shadow-xl">
@@ -475,15 +427,6 @@ export default function App() {
             <span className="flex-1">{toast}</span>
           </div>
         </div>
-      )}
-
-      {/* ================= DEMO GUIDE MODAL ================= */}
-      {showDemoGuide && (
-        <DemoGuideModal
-          onClose={() => setShowDemoGuide(false)}
-          onJumpScenario={handleJumpScenario}
-          onResetSeed={handleResetSeed}
-        />
       )}
     </div>
   );

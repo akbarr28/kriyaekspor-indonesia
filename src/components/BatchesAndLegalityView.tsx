@@ -272,11 +272,11 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
             <div>
               {canVerifyMaterialBatch(user) ? (
                 <>
-                  <strong>Otoritas Lembaga Verifikasi Aktif ({user.name}):</strong> Anda memiliki kewenangan eksklusif menetapkan status resmi <strong>SAH / REVISI / DITOLAK</strong> (ADR-04).
+                  <strong>Panel Verifikasi Resmi ({user.name}):</strong> Anda berwenang meninjau dokumen asal bahan dan menetapkan status <strong>SAH</strong>, <strong>REVISI</strong>, atau <strong>DITOLAK</strong>.
                 </>
               ) : (
                 <>
-                  <strong>Pemisahan Kewenangan Hukum (ADR-04):</strong> Aplikasi hanya mencatat batch & memvalidasi <em>SHA-256 hash</em>. Pengesahan status <strong>SAH</strong> mutlak menjadi kewenangan <strong>Lembaga Verifikasi</strong> (Admin Koperasi & Eksportir tidak dapat mengubah status legalitas).
+                  <strong>Status Legalitas Bahan:</strong> Pengesahan status <strong>SAH</strong> hanya dilakukan oleh Lembaga Verifikasi resmi.
                 </>
               )}
             </div>
@@ -305,7 +305,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-stone-900">
-                  Input Batch Bahan Baku & Hash SHA-256 (FR-05)
+                  Catat Batch Bahan Baku Baru
                 </h3>
                 {isOffline && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
@@ -403,17 +403,7 @@ export const BatchesAndLegalityView: React.FC<Props> = ({
                 </span>
               </label>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={(e) =>
-                    handleCreateBatch(e, batches[0]?.doc_sha256_hash)
-                  }
-                  className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
-                >
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  Uji Tolak Dokumen Duplikat (Demo R01)
-                </button>
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                 <div className="flex gap-2">
                   <button
                     type="button"
