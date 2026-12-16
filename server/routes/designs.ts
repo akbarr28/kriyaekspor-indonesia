@@ -297,3 +297,193 @@ designsRouter.get('/:id/blueprint-file', requireAuth, (req: AuthenticatedRequest
 
   res.sendFile(absPath);
 });
+
+// Request access to a restricted design (US-03)
+designsRouter.post('/:id/access-requests', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const user = req.user!;
+  const designId = String(req.params.id);
+  const purpose = String(req.body?.purpose || '').trim();
+
+  const design = sqlite
+    .prepare('SELECT * FROM designs WHERE id = ?')
+    .get(designId) as Record<string, unknown> | undefined;
+
+  if (!design) {
+    res.status(404).json({ error: 'Desain tidak ditemukan.' });
+    return;
+  }
+  if (!purpose) {
+    res.status(400).json({ error: 'Tujuan penggunaan desain wajib diisi.' });
+    return;
+  }
+
+  const existingPending = sqlite
+    .prepare(
+      `SELECT id FROM design_access_grants
+       WHERE design_id = ? AND requester_id = ? AND status IN ('REQUESTED', 'APPROVED')`
+    )
+    .get(designId, user.id) as { id: string } | undefined;
+
+  if (existingPending) {
+    res.status(409).json({
+      error: 'Anda sudah memiliki permintaan yang sedang diproses atau izin aktif untuk desain ini.',
+    });
+    return;
+  }
+
+  const id = `grt-${crypto.randomBytes(4).toString('hex')}`;
+  const locCode = String(design.location_origin || 'KRY').slice(0, 3).toUpperCase();
+  const wmCode = `WM-${locCode}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  const now = new Date().toISOString();
+
+  sqlite
+    .prepare(
+      `INSERT INTO design_access_grants (
+        id, design_id, requester_id, requester_name, requester_role, purpose,
+        status, watermark_code, approved_by, expires_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'REQUESTED', ?, NULL, NULL, ?, ?)`
+    )
+    .run(
+      id,
+      designId,
+      user.id,
+      `${user.name} (${user.organization})`,
+      user.role,
+      purpose,
+      wmCode,
+      now,
+      now
+    );
+
+  recordServerAudit({
+    actor_id: user.id,
+    actor_name: user.name,
+    actor_role: user.role,
+    action: 'REQUEST_DESIGN_ACCESS',
+    target_entity: 'designs',
+    target_id: designId,
+    summary: `Mengajukan izin akses berkas penuh untuk "${design.title}" (${wmCode}). Tujuan: ${purpose}`,
+  });
+
+  const created = sqlite
+    .prepare('SELECT * FROM design_access_grants WHERE id = ?')
+    .get(id);
+  res.status(201).json({ item: created });
+});
+
+// Approve, Reject, or Revoke an access grant (US-03 — owning DESAINER only)
+designsRouter.patch(
+  '/grants/:grantId',
+  requireAuth,
+  requireRole('DESAINER'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const grantId = String(req.params.grantId);
+    const decision = String(req.body?.status || '').toUpperCase();
+    const expires_at = req.body?.expires_at ? String(req.body.expires_at) : '2027-06-30';
+
+    if (!['APPROVED', 'REJECTED', 'REVOKED'].includes(decision)) {
+      res.status(400).json({ error: 'Keputusan izin harus APPROVED, REJECTED, atau REVOKED.' });
+      return;
+    }
+
+    const grant = sqlite
+      .prepare('SELECT * FROM design_access_grants WHERE id = ?')
+      .get(grantId) as Record<string, unknown> | undefined;
+
+    if (!grant) {
+      res.status(404).json({ error: 'Permintaan izin tidak ditemukan.' });
+      return;
+    }
+
+    const design = sqlite
+      .prepare('SELECT * FROM designs WHERE id = ?')
+      .get(String(grant.design_id)) as Record<string, unknown> | undefined;
+
+    if (!design || design.designer_id !== user.id) {
+      res.status(403).json({
+        error: 'Hanya desainer pemilik desain yang berwenang memutuskan izin akses ini.',
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    sqlite
+      .prepare(
+        `UPDATE design_access_grants
+         SET status = ?, approved_by = ?, expires_at = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        decision,
+        user.name,
+        decision === 'APPROVED' ? expires_at : null,
+        now,
+        grantId
+      );
+
+    const actionMap: Record<string, string> = {
+      APPROVED: 'APPROVE_DESIGN_GRANT',
+      REJECTED: 'REJECT_DESIGN_GRANT',
+      REVOKED: 'REVOKE_DESIGN_GRANT',
+    };
+    const verbMap: Record<string, string> = {
+      APPROVED: 'Menyetujui',
+      REJECTED: 'Menolak',
+      REVOKED: 'Mencabut',
+    };
+
+    recordServerAudit({
+      actor_id: user.id,
+      actor_name: user.name,
+      actor_role: user.role,
+      action: actionMap[decision],
+      target_entity: 'designs',
+      target_id: String(grant.design_id),
+      summary: `${verbMap[decision]} izin akses "${design.title}" untuk ${grant.requester_name} (${grant.watermark_code}).`,
+    });
+
+    const updated = sqlite
+      .prepare('SELECT * FROM design_access_grants WHERE id = ?')
+      .get(grantId);
+    res.json({ item: updated });
+  }
+);
+
+// Record immutable audit event when viewing or downloading a watermarked blueprint (US-03)
+designsRouter.post('/:id/audit-access', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const user = req.user!;
+  const designId = String(req.params.id);
+  const mode = req.body?.mode === 'DOWNLOAD' ? 'DOWNLOAD_WATERMARK' : 'VIEW_DESIGN_FULL';
+  const watermarkCode = String(req.body?.watermark_code || '-');
+
+  const design = sqlite
+    .prepare('SELECT * FROM designs WHERE id = ?')
+    .get(designId) as Record<string, unknown> | undefined;
+
+  if (!design) {
+    res.status(404).json({ error: 'Desain tidak ditemukan.' });
+    return;
+  }
+
+  const { allowed } = hasDesignBlueprintAccess(user, design);
+  if (!allowed) {
+    res.status(403).json({ error: 'Tidak memiliki izin untuk mengakses blueprint ini.' });
+    return;
+  }
+
+  recordServerAudit({
+    actor_id: user.id,
+    actor_name: user.name,
+    actor_role: user.role,
+    action: mode,
+    target_entity: 'designs',
+    target_id: designId,
+    summary:
+      mode === 'DOWNLOAD_WATERMARK'
+        ? `Mengunduh blueprint ber-watermark (${watermarkCode}) untuk "${design.title}".`
+        : `Membuka pratinjau blueprint penuh "${design.title}" (${watermarkCode}).`,
+  });
+
+  res.json({ ok: true });
+});

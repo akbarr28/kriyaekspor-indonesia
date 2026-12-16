@@ -1,6 +1,7 @@
 import { db } from '../db/database';
-import type { Design, PilotLocation } from '../types';
-import { apiRequest, uploadFileToServer } from './apiClient';
+import type { Design, DesignAccessGrant, PilotLocation } from '../types';
+import { apiRequest, getAuthToken, uploadFileToServer } from './apiClient';
+import { pullSnapshotFromServer } from './syncService';
 
 export interface DesignFormInput {
   title: string;
@@ -91,4 +92,62 @@ export async function updateDesignRecord(
 
   await db.designs.put(resp.item);
   return resp.item;
+}
+
+export async function requestDesignAccess(
+  designId: string,
+  purpose: string
+): Promise<DesignAccessGrant> {
+  const resp = await apiRequest<{ item: DesignAccessGrant }>(
+    `/api/designs/${designId}/access-requests`,
+    {
+      method: 'POST',
+      body: { purpose },
+    }
+  );
+  await db.design_access_grants.put(resp.item);
+  await pullSnapshotFromServer();
+  return resp.item;
+}
+
+export async function decideDesignGrant(
+  grantId: string,
+  status: 'APPROVED' | 'REJECTED' | 'REVOKED'
+): Promise<DesignAccessGrant> {
+  const resp = await apiRequest<{ item: DesignAccessGrant }>(`/api/designs/grants/${grantId}`, {
+    method: 'PATCH',
+    body: { status },
+  });
+  await db.design_access_grants.put(resp.item);
+  await pullSnapshotFromServer();
+  return resp.item;
+}
+
+export async function logDesignBlueprintAccess(
+  designId: string,
+  mode: 'VIEW' | 'DOWNLOAD',
+  watermarkCode: string
+): Promise<void> {
+  try {
+    await apiRequest(`/api/designs/${designId}/audit-access`, {
+      method: 'POST',
+      body: { mode, watermark_code: watermarkCode },
+    });
+    await pullSnapshotFromServer();
+  } catch {
+    // Allow offline viewing if already cached
+  }
+}
+
+export async function fetchAuthorizedBlueprintBlob(
+  designId: string
+): Promise<{ blob: Blob; contentType: string } | null> {
+  const token = getAuthToken();
+  const res = await fetch(`/api/designs/${designId}/blueprint-file`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  if (!res.ok) return null;
+  const contentType = res.headers.get('content-type') || 'application/octet-stream';
+  const blob = await res.blob();
+  return { blob, contentType };
 }

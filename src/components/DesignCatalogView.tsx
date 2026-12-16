@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  Ban,
   Check,
   Edit3,
   Eye,
@@ -8,20 +9,22 @@ import {
   Lock,
   Palette,
   Plus,
+  Search,
   ShieldCheck,
   Unlock,
   Upload,
   X,
 } from 'lucide-react';
 import { db } from '../db/database';
-import { generateUuid } from '../services/cryptoService';
 import {
   createDesignRecord,
+  decideDesignGrant,
   type DesignFormInput,
+  logDesignBlueprintAccess,
+  requestDesignAccess,
   updateDesignRecord,
 } from '../services/designService';
 import { canViewFullDesignBlueprint } from '../services/rbacService';
-import { recordAuditLog } from '../services/syncService';
 import type { Design, DesignAccessGrant, PilotLocation, UserAccount } from '../types';
 import { WatermarkBlueprintCanvas } from './WatermarkBlueprintCanvas';
 
@@ -69,6 +72,10 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
     design: Design;
     watermarkCode: string;
   } | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<'ALL' | Design['category']>('ALL');
+  const [locFilter, setLocFilter] = useState<'ALL' | PilotLocation>('ALL');
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
 
   // Designer Create / Edit Form state (US-02)
   const [showDesignForm, setShowDesignForm] = useState(false);
@@ -77,7 +84,31 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
   const [savingDesign, setSavingDesign] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const pendingForDesigner = grants.filter((g) => g.status === 'REQUESTED');
+  const ownedDesignIds = useMemo(
+    () => new Set(designs.filter((d) => d.designer_id === user.id).map((d) => d.id)),
+    [designs, user.id]
+  );
+
+  const pendingForDesigner = grants.filter(
+    (g) => g.status === 'REQUESTED' && ownedDesignIds.has(g.design_id)
+  );
+  const activeGrantsForDesigner = grants.filter(
+    (g) => g.status === 'APPROVED' && ownedDesignIds.has(g.design_id)
+  );
+
+  const filteredDesigns = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return designs.filter((d) => {
+      if (categoryFilter !== 'ALL' && d.category !== categoryFilter) return false;
+      if (locFilter !== 'ALL' && d.location_origin !== locFilter) return false;
+      if (!q) return true;
+      return (
+        d.title.toLowerCase().includes(q) ||
+        d.designer_name.toLowerCase().includes(q) ||
+        d.public_summary.toLowerCase().includes(q)
+      );
+    });
+  }, [designs, searchQuery, categoryFilter, locFilter]);
 
   const openCreateForm = () => {
     setFormError(null);
@@ -131,72 +162,46 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
   };
 
   const handleRequestAccess = async (design: Design) => {
-    const id = generateUuid();
-    const now = new Date().toISOString();
-    const wmCode = `WM-${design.location_origin.slice(0, 3).toUpperCase()}-${Math.floor(
-      100 + Math.random() * 899
-    )}`;
-
-    await db.design_access_grants.add({
-      id,
-      design_id: design.id,
-      requester_id: user.id,
-      requester_name: `${user.name} (${user.organization})`,
-      requester_role: user.role,
-      purpose: purposeInput.trim() || 'Evaluasi produksi pesanan ekspor',
-      status: 'REQUESTED',
-      watermark_code: wmCode,
-      created_at: now,
-      updated_at: now,
-    });
-
-    await recordAuditLog({
-      user,
-      action: 'REQUEST_DESIGN_ACCESS',
-      target_entity: 'designs',
-      target_id: design.id,
-      summary: `Mengajukan izin akses berkas penuh untuk ${design.title}.`,
-    });
-
-    setRequestingDesignId(null);
-    setPurposeInput('');
-    onNotify(`Permintaan akses dikirim ke Desainer (${design.designer_name}).`);
+    if (!purposeInput.trim()) {
+      onNotify('Tuliskan tujuan penggunaan desain terlebih dahulu.');
+      return;
+    }
+    setActionBusyId(design.id);
+    try {
+      const grant = await requestDesignAccess(design.id, purposeInput.trim());
+      setRequestingDesignId(null);
+      setPurposeInput('');
+      onNotify(`Permintaan izin (${grant.watermark_code}) dikirim ke ${design.designer_name}.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal mengirim permintaan izin.');
+    } finally {
+      setActionBusyId(null);
+    }
   };
 
-  const handleDecideGrant = async (grant: DesignAccessGrant, decision: 'APPROVED' | 'REJECTED') => {
-    const now = new Date().toISOString();
-    await db.design_access_grants.update(grant.id, {
-      status: decision,
-      approved_by: user.name,
-      expires_at: decision === 'APPROVED' ? '2027-06-30' : undefined,
-      updated_at: now,
-    });
-
-    await recordAuditLog({
-      user,
-      action: decision === 'APPROVED' ? 'APPROVE_DESIGN_GRANT' : 'REJECT_DESIGN_GRANT',
-      target_entity: 'designs',
-      target_id: grant.design_id,
-      summary: `${
-        decision === 'APPROVED' ? 'Menyetujui' : 'Menolak'
-      } akses berkas penuh untuk ${grant.requester_name} (${grant.watermark_code}).`,
-    });
-
-    onNotify(
-      decision === 'APPROVED'
-        ? `Izin akses disetujui (${grant.watermark_code}).`
-        : `Permintaan akses dari ${grant.requester_name} ditolak.`
-    );
+  const handleDecideGrant = async (
+    grant: DesignAccessGrant,
+    decision: 'APPROVED' | 'REJECTED' | 'REVOKED'
+  ) => {
+    setActionBusyId(grant.id);
+    try {
+      await decideDesignGrant(grant.id, decision);
+      if (decision === 'APPROVED') {
+        onNotify(`Izin akses disetujui (${grant.watermark_code}).`);
+      } else if (decision === 'REJECTED') {
+        onNotify(`Permintaan akses dari ${grant.requester_name} ditolak.`);
+      } else {
+        onNotify(`Izin akses ${grant.requester_name} (${grant.watermark_code}) telah dicabut.`);
+      }
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal memproses keputusan izin.');
+    } finally {
+      setActionBusyId(null);
+    }
   };
 
   const handleOpenBlueprint = async (design: Design, wmCode: string) => {
-    await recordAuditLog({
-      user,
-      action: 'VIEW_DESIGN_FULL',
-      target_entity: 'designs',
-      target_id: design.id,
-      summary: `Membuka blueprint penuh ${design.title} dengan Dynamic Watermark (${wmCode}).`,
-    });
+    await logDesignBlueprintAccess(design.id, 'VIEW', wmCode);
     setActiveBlueprint({ design, watermarkCode: wmCode });
   };
 
@@ -559,14 +564,16 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
                     </div>
                     <div className="flex shrink-0 gap-2">
                       <button
+                        disabled={actionBusyId === g.id}
                         onClick={() => handleDecideGrant(g, 'APPROVED')}
-                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-800 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-900"
+                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-800 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-900 disabled:opacity-60"
                       >
                         <Check className="h-3.5 w-3.5" /> Setujui
                       </button>
                       <button
+                        disabled={actionBusyId === g.id}
                         onClick={() => handleDecideGrant(g, 'REJECTED')}
-                        className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                        className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                       >
                         <X className="h-3.5 w-3.5" /> Tolak
                       </button>
@@ -576,12 +583,85 @@ export const DesignCatalogView: React.FC<Props> = ({ user, onNotify }) => {
               })}
             </div>
           )}
+
+          {activeGrantsForDesigner.length > 0 && (
+            <div className="mt-4 border-t border-stone-100 pt-3">
+              <h4 className="text-xs font-bold text-stone-700">
+                Izin Akses Aktif ({activeGrantsForDesigner.length})
+              </h4>
+              <div className="mt-2 space-y-2">
+                {activeGrantsForDesigner.map((g) => {
+                  const d = designs.find((x) => x.id === g.design_id);
+                  return (
+                    <div
+                      key={g.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-100 bg-stone-50/70 px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <span className="font-semibold text-stone-900">{g.requester_name}</span>
+                        <span className="text-stone-500">
+                          {' '}
+                          · {d?.title} · <code>{g.watermark_code}</code>
+                        </span>
+                      </div>
+                      <button
+                        disabled={actionBusyId === g.id}
+                        onClick={() => handleDecideGrant(g, 'REVOKED')}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                      >
+                        <Ban className="h-3 w-3" /> Cabut Izin
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
+      {/* Search & Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-stone-200 bg-white p-3">
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari judul desain atau desainer..."
+            className="w-full rounded-lg border border-stone-300 py-1.5 pr-3 pl-8 text-xs focus:border-emerald-700 focus:outline-none"
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value as 'ALL' | Design['category'])}
+            className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700"
+          >
+            <option value="ALL">Semua Kategori</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <select
+            value={locFilter}
+            onChange={(e) => setLocFilter(e.target.value as 'ALL' | PilotLocation)}
+            className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700"
+          >
+            <option value="ALL">Semua Sentra</option>
+            {LOCATIONS.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
       {/* Design Catalog Cards */}
       <div className="grid gap-3 sm:grid-cols-2">
-        {designs.map((design) => {
+        {filteredDesigns.map((design) => {
           const access = canViewFullDesignBlueprint(user, design, grants);
           const isOwner = user.role === 'DESAINER' && design.designer_id === user.id;
           const myPending = grants.find(
