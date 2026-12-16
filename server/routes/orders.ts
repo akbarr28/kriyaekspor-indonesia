@@ -655,3 +655,213 @@ ordersRouter.patch(
     res.json({ item: updated, parent_auto_siap_qc: parentAutoAdvanced });
   }
 );
+
+function nextConsolidationCode(): string {
+  const rows = sqlite
+    .prepare('SELECT consolidation_code FROM shipment_consolidations ORDER BY consolidation_code DESC')
+    .all() as { consolidation_code: string }[];
+  let maxNum = 0;
+  for (const r of rows) {
+    const m = r.consolidation_code.match(/KSL-\d{4}-(\d+)/);
+    if (m) maxNum = Math.max(maxNum, Number(m[1]));
+  }
+  const year = new Date().getFullYear();
+  return `KSL-${year}-${String(maxNum + 1).padStart(3, '0')}`;
+}
+
+function formatConsolidation(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    consolidation_code: String(row.consolidation_code),
+    origin_hub: String(row.origin_hub),
+    container_type: String(row.container_type),
+    order_ids: JSON.parse(String(row.order_ids_json || '[]')),
+    total_units: Number(row.total_units),
+    departure_date: String(row.departure_date),
+    status: String(row.status),
+    created_by: String(row.created_by),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
+
+// US-14: Create container shipment consolidation (ADMIN only)
+ordersRouter.post(
+  '/consolidations',
+  requireAuth,
+  requireRole('ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const orderIds = Array.isArray(req.body?.order_ids)
+      ? (req.body.order_ids as string[]).filter(Boolean)
+      : [];
+    const originHub = String(req.body?.origin_hub || 'Jepara').trim();
+    const containerType = String(
+      req.body?.container_type || 'Kontainer 20ft FCL (Konsolidasi Koperasi)'
+    ).trim();
+    const departureDate = String(
+      req.body?.departure_date || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+    ).trim();
+
+    if (orderIds.length === 0) {
+      res.status(400).json({ error: 'Pilih minimal satu pesanan yang lulus QC untuk dikonsolidasikan.' });
+      return;
+    }
+
+    let totalUnits = 0;
+    const validOrders: Record<string, unknown>[] = [];
+    for (const oid of orderIds) {
+      const ord = sqlite
+        .prepare('SELECT * FROM orders WHERE id = ?')
+        .get(oid) as Record<string, unknown> | undefined;
+      if (!ord) {
+        res.status(404).json({ error: `Pesanan ${oid} tidak ditemukan.` });
+        return;
+      }
+      if (ord.status !== 'LULUS_QC') {
+        res.status(400).json({
+          error: `Pesanan ${ord.order_code} belum berstatus LULUS_QC sehingga belum boleh dikonsolidasikan.`,
+        });
+        return;
+      }
+      if (ord.consolidation_id) {
+        res.status(400).json({ error: `Pesanan ${ord.order_code} sudah masuk konsolidasi lain.` });
+        return;
+      }
+      const batch = sqlite
+        .prepare('SELECT verification_status FROM material_batches WHERE id = ?')
+        .get(String(ord.batch_id)) as { verification_status: string } | undefined;
+      if (!batch || !['SAH', 'TERVERIFIKASI_BERTAHAP'].includes(batch.verification_status)) {
+        res.status(400).json({
+          error: `Batch bahan untuk ${ord.order_code} belum berstatus SAH atau TERVERIFIKASI_BERTAHAP.`,
+        });
+        return;
+      }
+      totalUnits += Number(ord.quantity);
+      validOrders.push(ord);
+    }
+
+    const id = `ksl-${crypto.randomBytes(4).toString('hex')}`;
+    const code = nextConsolidationCode();
+    const now = new Date().toISOString();
+
+    sqlite
+      .prepare(
+        `INSERT INTO shipment_consolidations (
+          id, consolidation_code, origin_hub, container_type, order_ids_json,
+          total_units, departure_date, status, created_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'TERJADWAL', ?, ?, ?)`
+      )
+      .run(
+        id,
+        code,
+        originHub,
+        containerType,
+        JSON.stringify(orderIds),
+        totalUnits,
+        departureDate,
+        `${user.name} (${user.role})`,
+        now,
+        now
+      );
+
+    for (const ord of validOrders) {
+      sqlite
+        .prepare('UPDATE orders SET consolidation_id = ?, version = version + 1, updated_at = ? WHERE id = ?')
+        .run(id, now, String(ord.id));
+    }
+
+    recordServerAudit({
+      actor_id: user.id,
+      actor_name: user.name,
+      actor_role: user.role,
+      action: 'CONSOLIDATION_CREATED',
+      target_entity: 'shipment_consolidations',
+      target_id: code,
+      summary: `Membuat konsolidasi ${code} (${validOrders.length} pesanan, ${totalUnits} unit) via Hub ${originHub}.`,
+    });
+
+    const created = sqlite
+      .prepare('SELECT * FROM shipment_consolidations WHERE id = ?')
+      .get(id) as Record<string, unknown>;
+    res.status(201).json({ item: formatConsolidation(created) });
+  }
+);
+
+// US-14: Advance consolidation status (TERJADWAL -> MUAT -> BERANGKAT)
+ordersRouter.patch(
+  '/consolidations/:id/status',
+  requireAuth,
+  requireRole('ADMIN'),
+  (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const id = String(req.params.id);
+    const nextStatus = String(req.body?.status || '').toUpperCase();
+
+    if (!['MUAT', 'BERANGKAT'].includes(nextStatus)) {
+      res.status(400).json({ error: 'Status konsolidasi berikutnya harus MUAT atau BERANGKAT.' });
+      return;
+    }
+
+    const cons = sqlite
+      .prepare('SELECT * FROM shipment_consolidations WHERE id = ?')
+      .get(id) as Record<string, unknown> | undefined;
+    if (!cons) {
+      res.status(404).json({ error: 'Konsolidasi tidak ditemukan.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const today = now.slice(0, 10);
+
+    sqlite
+      .prepare('UPDATE shipment_consolidations SET status = ?, updated_at = ? WHERE id = ?')
+      .run(nextStatus, now, id);
+
+    if (nextStatus === 'BERANGKAT') {
+      const orderIds = JSON.parse(String(cons.order_ids_json || '[]')) as string[];
+      for (const oid of orderIds) {
+        const ord = sqlite
+          .prepare('SELECT id, ordered_at, primary_workshop_id, quantity FROM orders WHERE id = ?')
+          .get(oid) as
+          | { id: string; ordered_at: string; primary_workshop_id: string; quantity: number }
+          | undefined;
+        if (!ord) continue;
+        const actualLeadDays = diffDays(ord.ordered_at, today);
+        sqlite
+          .prepare(
+            `UPDATE orders
+             SET status = 'TERKIRIM', shipped_at = ?, lead_time_days = ?, version = version + 1, updated_at = ?
+             WHERE id = ?`
+          )
+          .run(today, actualLeadDays, now, ord.id);
+
+        // Free capacity on workshop upon dispatch
+        sqlite
+          .prepare(
+            `UPDATE workshops
+             SET used_capacity_units = MAX(0, used_capacity_units - ?), version = version + 1, updated_at = ?
+             WHERE id = ?`
+          )
+          .run(ord.quantity, now, ord.primary_workshop_id);
+      }
+    }
+
+    recordServerAudit({
+      actor_id: user.id,
+      actor_name: user.name,
+      actor_role: user.role,
+      action: 'CONSOLIDATION_UPDATED',
+      target_entity: 'shipment_consolidations',
+      target_id: String(cons.consolidation_code),
+      summary: `Konsolidasi ${cons.consolidation_code} diperbarui ke status ${nextStatus}${
+        nextStatus === 'BERANGKAT' ? ' (seluruh pesanan terkait ditandai TERKIRIM).' : '.'
+      }`,
+    });
+
+    const updated = sqlite
+      .prepare('SELECT * FROM shipment_consolidations WHERE id = ?')
+      .get(id) as Record<string, unknown>;
+    res.json({ item: formatConsolidation(updated) });
+  }
+);

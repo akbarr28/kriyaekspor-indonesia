@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Clock,
   CloudOff,
+  Download,
   FilePlus2,
   GitBranch,
   Lock,
@@ -24,11 +25,14 @@ import {
 } from '../services/rbacService';
 import {
   addOrderSpecRevision,
+  advanceConsolidationStatusRecord,
   advanceOrderStatusRecord,
   approveOrderSpecRecord,
+  createConsolidationRecord,
   createOrderRecord,
   createWorkAllocationRecord,
   decideOrderRecord,
+  downloadConsolidationManifestCsv,
   updateWorkAllocationStatusRecord,
 } from '../services/orderService';
 import { enqueueOfflineMutation, recordAuditLog } from '../services/syncService';
@@ -111,6 +115,10 @@ export const OrdersAndQcView: React.FC<Props> = ({
 
   // Consolidation form state
   const [consolHub, setConsolHub] = useState<PilotLocation>('Jepara');
+  const [consolContainer, setConsolContainer] = useState('Kontainer 20ft FCL (Konsolidasi Koperasi)');
+  const [consolDate, setConsolDate] = useState(() =>
+    new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+  );
   const [selectedConsolOrders, setSelectedConsolOrders] = useState<string[]>([]);
 
   // Work allocation state
@@ -357,43 +365,33 @@ export const OrdersAndQcView: React.FC<Props> = ({
 
   const handleCreateConsolidation = async () => {
     if (selectedConsolOrders.length === 0) return;
-    const chosen = orders.filter((o) => selectedConsolOrders.includes(o.id));
-    const totalUnits = chosen.reduce((acc, o) => acc + o.quantity, 0);
-    const id = generateUuid();
-    const code = `KSL-2026-00${consolidations.length + 1}`;
-    const now = new Date().toISOString();
-
-    await db.shipment_consolidations.add({
-      id,
-      consolidation_code: code,
-      origin_hub: consolHub,
-      container_type: '20ft Dry Container (Konsolidasi Koperasi)',
-      order_ids: selectedConsolOrders,
-      total_units: totalUnits,
-      departure_date: '2026-12-28',
-      status: 'TERJADWAL',
-      created_by: `${user.name} (${user.role})`,
-      created_at: now,
-    });
-
-    for (const o of chosen) {
-      await db.orders.update(o.id, {
-        consolidation_id: id,
-        status: 'TERKIRIM',
-        shipped_at: now.slice(0, 10),
-        updated_at: now,
+    try {
+      const created = await createConsolidationRecord({
+        order_ids: selectedConsolOrders,
+        origin_hub: consolHub,
+        container_type: consolContainer,
+        departure_date: consolDate,
       });
+      setSelectedConsolOrders([]);
+      onNotify(
+        `Konsolidasi ${created.consolidation_code} (${created.total_units} unit) berhasil dijadwalkan.`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal membuat konsolidasi pengiriman.');
     }
+  };
 
-    await recordAuditLog({
-      user,
-      action: 'CONSOLIDATION_CREATED',
-      target_entity: 'shipment_consolidations',
-      target_id: code,
-      summary: `Konsolidasi ${code} (${chosen.length} pesanan, ${totalUnits} unit) via Hub ${consolHub}.`,
-    });
-    setSelectedConsolOrders([]);
-    onNotify(`Manifest Konsolidasi ${code} (${totalUnits} unit) berhasil dibuat!`);
+  const handleAdvanceConsolidation = async (id: string, nextStatus: 'MUAT' | 'BERANGKAT') => {
+    try {
+      const updated = await advanceConsolidationStatusRecord(id, nextStatus);
+      onNotify(
+        nextStatus === 'BERANGKAT'
+          ? `Kontainer ${updated.consolidation_code} berangkat! Seluruh pesanan terkait berstatus TERKIRIM.`
+          : `Status kontainer ${updated.consolidation_code} diperbarui menjadi MUAT.`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal memperbarui status konsolidasi.');
+    }
   };
 
   return (
@@ -1187,10 +1185,11 @@ export const OrdersAndQcView: React.FC<Props> = ({
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
             <h3 className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
               <Truck className="h-4 w-4 text-amber-700" />
-              Konsolidasi Pengiriman Kontainer (FR-07)
+              Konsolidasi Pengiriman Kontainer
             </h3>
             <p className="mt-0.5 text-xs text-stone-500">
-              Hanya pesanan berstatus <strong>LULUS QC</strong> dengan batch <strong>SAH / Terverifikasi Bertahap</strong> yang boleh dimuat ke kontainer.
+              Pesanan berstatus <strong>LULUS QC</strong> dengan batch{' '}
+              <strong>SAH / Terverifikasi Bertahap</strong> dapat digabungkan ke jadwal kontainer.
             </p>
 
             {canManageWorkAllocationAndConsolidation(user) && (
@@ -1221,27 +1220,44 @@ export const OrdersAndQcView: React.FC<Props> = ({
                               )
                             }
                           />
-                          <strong>{o.order_code}</strong> — {o.design_title} ({o.quantity} unit, {o.location})
+                          <strong>{o.order_code}</strong> — {o.design_title} ({o.quantity} unit,{' '}
+                          {o.location})
                         </span>
-                        <span className="font-semibold text-emerald-700">LULUS QC • {o.batch_code}</span>
+                        <span className="font-semibold text-emerald-700">
+                          LULUS QC • {o.batch_code}
+                        </span>
                       </label>
                     ))}
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="grid gap-2 pt-1 sm:grid-cols-3">
                       <select
                         value={consolHub}
                         onChange={(e) => setConsolHub(e.target.value as PilotLocation)}
                         className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs"
                       >
-                        <option value="Jepara">Hub Pelabuhan Tanjung Emas (Jepara)</option>
+                        <option value="Jepara">Hub Tanjung Emas (Jepara)</option>
                         <option value="Yogyakarta">Hub Yogyakarta</option>
                         <option value="Bali">Hub Benoa (Bali)</option>
                       </select>
+                      <input
+                        value={consolContainer}
+                        onChange={(e) => setConsolContainer(e.target.value)}
+                        placeholder="Jenis kontainer..."
+                        className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs"
+                      />
+                      <input
+                        type="date"
+                        value={consolDate}
+                        onChange={(e) => setConsolDate(e.target.value)}
+                        className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div className="flex justify-end">
                       <button
                         onClick={handleCreateConsolidation}
                         disabled={selectedConsolOrders.length === 0}
                         className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-40"
                       >
-                        Buat Manifest Konsolidasi ({selectedConsolOrders.length} Pesanan)
+                        Jadwalkan Konsolidasi ({selectedConsolOrders.length} Pesanan)
                       </button>
                     </div>
                   </div>
@@ -1260,13 +1276,40 @@ export const OrdersAndQcView: React.FC<Props> = ({
                       {c.consolidation_code} • {c.container_type}
                     </p>
                     <p className="text-stone-500">
-                      Hub {c.origin_hub} • {c.order_ids.length} pesanan • {c.total_units} unit • Berangkat:{' '}
-                      {c.departure_date}
+                      Hub {c.origin_hub} • {c.order_ids.length} pesanan • {c.total_units} unit •
+                      Berangkat: {c.departure_date}
                     </p>
                   </div>
-                  <span className="rounded-full bg-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                    {c.status}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-emerald-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                      {c.status}
+                    </span>
+                    {canManageWorkAllocationAndConsolidation(user) && c.status === 'TERJADWAL' && (
+                      <button
+                        onClick={() => handleAdvanceConsolidation(c.id, 'MUAT')}
+                        className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
+                      >
+                        Mulai Muat
+                      </button>
+                    )}
+                    {canManageWorkAllocationAndConsolidation(user) && c.status === 'MUAT' && (
+                      <button
+                        onClick={() => handleAdvanceConsolidation(c.id, 'BERANGKAT')}
+                        className="rounded-lg bg-emerald-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-900"
+                      >
+                        Berangkatkan
+                      </button>
+                    )}
+                    <button
+                      onClick={() => {
+                        downloadConsolidationManifestCsv(c, orders);
+                        onNotify(`Manifest ${c.consolidation_code}.csv diunduh.`);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100"
+                    >
+                      <Download className="h-3 w-3" /> Manifest CSV
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

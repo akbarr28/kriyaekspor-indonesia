@@ -1,8 +1,19 @@
 import { db } from '../db/database';
-import type { Order, UserAccount, WorkAllocation } from '../types';
+import type {
+  Order,
+  PilotLocation,
+  ShipmentConsolidation,
+  UserAccount,
+  WorkAllocation,
+} from '../types';
 import { ApiError, apiRequest } from './apiClient';
 import { generateUuid } from './cryptoService';
-import { enqueueOfflineMutation, pullSnapshotFromServer, recordAuditLog } from './syncService';
+import {
+  enqueueOfflineMutation,
+  pullSnapshotFromServer,
+  recordAuditLog,
+  triggerFileDownload,
+} from './syncService';
 
 export interface CreateOrderInput {
   buyer_name: string;
@@ -383,4 +394,54 @@ export async function updateWorkAllocationStatusRecord(
   await db.work_allocations.put(resp.item);
   await pullSnapshotFromServer();
   return resp;
+}
+
+export async function createConsolidationRecord(params: {
+  order_ids: string[];
+  origin_hub: PilotLocation;
+  container_type: string;
+  departure_date: string;
+}): Promise<ShipmentConsolidation> {
+  const resp = await apiRequest<{ item: ShipmentConsolidation }>('/api/orders/consolidations', {
+    method: 'POST',
+    body: params,
+  });
+  await db.shipment_consolidations.put(resp.item);
+  await pullSnapshotFromServer();
+  return resp.item;
+}
+
+export async function advanceConsolidationStatusRecord(
+  consolidationId: string,
+  status: 'MUAT' | 'BERANGKAT'
+): Promise<ShipmentConsolidation> {
+  const resp = await apiRequest<{ item: ShipmentConsolidation }>(
+    `/api/orders/consolidations/${consolidationId}/status`,
+    {
+      method: 'PATCH',
+      body: { status },
+    }
+  );
+  await db.shipment_consolidations.put(resp.item);
+  await pullSnapshotFromServer();
+  return resp.item;
+}
+
+export function downloadConsolidationManifestCsv(
+  consolidation: ShipmentConsolidation,
+  allOrders: Order[]
+): void {
+  const linked = allOrders.filter((o) => consolidation.order_ids.includes(o.id));
+  const header =
+    'Kode_Konsolidasi,Hub,Kontainer,Tgl_Berangkat,Kode_Pesanan,Pembeli,Negara,Produk,Bengkel,Batch_Bahan,Qty,Status_Pesanan';
+  const rows = linked.map(
+    (o) =>
+      `${consolidation.consolidation_code},"${consolidation.origin_hub}","${consolidation.container_type}",${consolidation.departure_date},${o.order_code},"${o.buyer_name}","${o.buyer_country}","${o.design_title}","${o.primary_workshop_name}",${o.batch_code},${o.quantity},${o.status}`
+  );
+  const csv = [header, ...rows].join('\n');
+  triggerFileDownload(
+    `Manifest_${consolidation.consolidation_code}.csv`,
+    csv,
+    'text/csv;charset=utf-8;'
+  );
 }
