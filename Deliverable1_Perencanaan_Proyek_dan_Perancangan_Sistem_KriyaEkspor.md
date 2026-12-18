@@ -34,7 +34,7 @@
   - [3.4 Arsitektur Sistem & Mekanisme Offline-First Synchronization](#34-arsitektur-sistem--mekanisme-offline-first-synchronization)
   - [3.5 Desain Keamanan, Data Tiering (Privasi HPP), Proteksi IP Desain & Integritas Dokumen](#35-desain-keamanan-data-tiering-privasi-hpp-proteksi-ip-desain--integritas-dokumen)
   - [3.6 Desain Basis Data (ERD & Kamus Data Siap Implementasi)](#36-desain-basis-data-erd--kamus-data-siap-implementasi)
-  - [3.7 Architecture Decision Records (ADR-01 s.d. ADR-04)](#37-architecture-decision-records-adr-01-sd-adr-04)
+  - [3.7 Architecture Decision Records (ADR-01 s.d. ADR-05)](#37-architecture-decision-records-adr-01-sd-adr-05)
   - [3.8 Requirements Traceability Matrix (RTM)](#38-requirements-traceability-matrix-rtm)
   - [3.9 Perancangan UI/UX Mobile-First, Data Awal (Seed Data) & Skenario Demo](#39-perancangan-uiux-mobile-first-data-awal-seed-data--skenario-demo)
 - [BAGIAN IV — RENCANA PROYEK LENGKAP SESUAI MARCHEWKA (2015) EDISI KE-5](#bagian-iv--rencana-proyek-lengkap-sesuai-marchewka-2015-edisi-ke-5)
@@ -56,9 +56,9 @@ Tantangan proyek ini bukan semata teknis, melainkan **sosio-teknis** (*socio-tec
 
 Dokumen ini merumuskan:
 1. **Business Case & MOV** yang memilih alternatif **Digitalisasi Bertahap berbasis komponen *open-source* dan standar terbuka** (Skor tertinggi **3,95/5,00**, NPV 5 tahun **Rp1.837 juta**, ROI **215%**, Payback **2,15 tahun**).
-2. **Analisis User Story (18 User Stories)** yang diturunkan langsung dari 6 indikator MOV dan diprioritaskan dengan **MoSCoW**.
+2. **Analisis User Story (17 *user story* aktif + 1 *Won't*, dengan US-10 dan US-11 dipecah menjadi 10a/10b dan 11a/11b)** yang diturunkan langsung dari 6 indikator MOV dan diprioritaskan dengan **MoSCoW**.
 3. **System Design yang dapat dipertahankan (*defensible*)** dalam bentuk **Progressive Web App (PWA) *Mobile-First* & *Offline-First***, lengkap dengan mekanisme teknis penjaga kepentingan setiap aktor (*Data Tiering* privasi HPP, *Dynamic Watermark* & *Access Request* proteksi IP desain, *SHA-256 Document Hash*, status *Terverifikasi Bertahap* bagi pemasok kecil, *Immutable Audit Log*, dan *Offline Sync Queue*).
-4. **Rencana Proyek Lengkap** mengacu pada **Marchewka (2015) Edisi ke-5 Bab 1–8**: integrasi PLC–SDLC–LLC (3 iterasi *strict stage-gate*), Project Charter, WBS *100% Rule* (7 elemen level-1), jadwal CPM/PERT **164 hari kerja** (≤ 168 hari / 8 bulan; seluruh pelatihan selesai sebelum musim puncak hari ke-106), *Cost Baseline* **Rp1.840 juta** + *Contingency Reserve* **Rp160 juta** = **BAC Rp2.000 juta**, Risk Register 14 risiko (EMV Rp156,25 juta), Quality Plan, Stakeholder Analysis, Communications Plan, dan kerangka kendali EVM.
+4. **Rencana Proyek Lengkap** mengacu pada **Marchewka (2015) Edisi ke-5 Bab 1–8**: integrasi PLC–SDLC–LLC (3 iterasi *strict stage-gate*), Project Charter, WBS *100% Rule* (7 elemen level-1), jadwal CPM/PERT **164 hari kerja** (≤ 168 hari / 8 bulan; seluruh pelatihan selesai sebelum musim puncak hari ke-106), *Cost Baseline* **Rp1.835 juta** + *Contingency Reserve* **Rp165 juta** = **BAC Rp2.000 juta**, Risk Register 16 risiko (EMV Rp164,50 juta), Quality Plan, Stakeholder Analysis, Communications Plan, dan kerangka kendali EVM.
 
 ---
 
@@ -111,7 +111,7 @@ Klaim awal sponsor bahwa *"semua fitur selesai tepat waktu = keberhasilan proyek
 | **4** | **Customer** | 15% | *Do More* | Persentase perajin mendapat pembeli baru (15%) menandakan pertumbuhan pasar, namun sangat dipengaruhi faktor eksternal (permintaan global). |
 | **4** | **Social** | 15% | *Better* & *Do More* | Inklusi perajin dan pemasok kecil (*perajin aktif* 30%). Berfungsi juga sebagai syarat batas (*guardrail*): efisiensi tidak boleh menyingkirkan pelaku kecil. |
 
-### b. Rumusan MOV Statement (Dipersiapkan Bersih dari Project Objectives)
+### b. Rumusan MOV Statement
 Sesuai **Marchewka Bab 3 (hal. 61–66)**, MOV hanya menyatakan **nilai bisnis terukur dan rentang waktu pencapaian manfaatnya** (bukan teknologi implementasi dan bukan batas jadwal/anggaran proyek yang termasuk *Project Objectives*):
 
 > **MOV Statement:**
@@ -128,7 +128,7 @@ Aturan ambang minimum: $\text{Ambang Min} = \text{Baseline} + 70\% \times (\text
 
 | Indikator MOV | Dimensi | Baseline | Target Penuh | Ambang Min (70%) | Waktu Evaluasi | Pemilik Manfaat (*Benefit Owner*) | Metode & Sumber Data |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :--- |
-| Pesanan lolos inspeksi pertama (%) | Operational | 68% | ≥90% | **84%** | 6 bln pasca *go-live* | Ketua Koperasi (QC) | Log hasil inspeksi sistem, diaudit sampel 10% oleh inspektur independen. |
+| Pesanan lolos inspeksi pertama (%) | Operational | 68% | ≥90% | **84%** | 6 bln pasca *go-live* | Ketua Koperasi (QC) | Log hasil inspeksi sistem (dihitung dari inspeksi resmi), diaudit sampel 10% oleh inspektur independen. |
 | Waktu pemenuhan pesanan (hari) | Operational | 45 hari | ≤30 hari | **35 hari** | 6 bln pasca *go-live* | Koordinator Operasi Koperasi | Rata-rata selisih *timestamp* pesanan dikonfirmasi hingga barang dikirim. |
 | Perajin mendapat pembeli baru (%) | Customer | 15% | ≥35% | **29%** | 6 bln pasca *go-live* | Eksportir & Koperasi | Proporsi perajin dengan ≥1 pembeli baru (tidak bertransaksi 12 bln terakhir), terkonfirmasi pembeli. |
 | Batch dengan bukti asal valid (%) | Strategic | 65% | ≥95% | **86%** | 6 bln pasca *go-live* | Dinas & Lembaga Verifikasi | Batch berstatus *Terverifikasi Sah* oleh lembaga berwenang dibagi total batch. |
@@ -142,7 +142,7 @@ Aturan ambang minimum: $\text{Ambang Min} = \text{Baseline} + 70\% \times (\text
 | Lolos inspeksi pertama | Spesifikasi terversi, *checklist* QC digital & bukti foto | SOP QC baku, pelatihan QC, standar mutu bahan | Kualitas kayu alam, kadar air/cuaca |
 | Waktu pemenuhan | Visibilitas kapasitas bengkel, pembagian kerja, konsolidasi | Disiplin jadwal bengkel, kebijakan antrean | Musim puncak ekspor, jadwal inspeksi, logistik |
 | Pembeli baru | Katalog desain terkurasi & profil kapasitas terverifikasi | Pemasaran konsorsium, kebijakan eksportir | Permintaan pasar global, kurs valas |
-| Bukti asal valid | Pencatatan *batch*, validasi format, *SHA-256 hash*, *audit trail* | Klinik dokumen pemasok kecil oleh Dinas | Ketersediaan dokumen legal dari hulu |
+| Bukti asal valid | Pencatatan *batch*, validasi format, *SHA-256 hash* (integritas/duplikasi), *audit trail* | Klinik dokumen pemasok kecil oleh Dinas | Ketersediaan dokumen legal dari hulu |
 | Perajin aktif | Aplikasi PWA *offline-first* sederhana & ringan | Insentif koperasi, *champion* lokal, *coaching* | Kualitas sinyal seluler, literasi dasar |
 | Margin bersih | Pengurangan *rework*, transparansi kalkulasi HPP privat | Negosiasi harga adil, skema bagi hasil konsorsium | Fluktuasi harga kayu/rotan & kurs |
 
@@ -155,7 +155,7 @@ Sesuai **Marchewka Bab 3 Fig. 3.2**, *Project Objectives* merupakan pilar penduk
 | :--- | :--- |
 | **Scope** | Seluruh kebutuhan prioritas **Must** (dan **Should** versi terukur) selesai dalam 3 iterasi dan beroperasi penuh di 3 lokasi pilot (Jepara, Yogyakarta, Bali), lengkap dengan pelatihan & serah terima. |
 | **Schedule** | Pilot stabil dan serah terima selesai dalam **≤ 8 bulan** (**≤ 168 hari kerja**; rencana baseline **164 hari kerja**). |
-| **Budget** | Total pengeluaran proyek **≤ Rp2.000 juta** (*Cost Baseline* Rp1.840 juta + *Contingency Reserve* Rp160 juta). |
+| **Budget** | Total pengeluaran proyek **≤ Rp2.000 juta** (*Cost Baseline* Rp1.835 juta + *Contingency Reserve* Rp165 juta). |
 | **Quality** | **0 cacat kritis** saat UAT; skor kegunaan **SUS ≥ 70**; keberhasilan sinkronisasi *offline* **≥ 98%**; kelengkapan data pilot **≥ 95%**; kepatuhan penuh privasi HPP & proteksi IP desain. |
 
 **Mengapa Proyek Tepat Waktu Masih Dapat Gagal Mencapai MOV?**
@@ -251,6 +251,7 @@ Skor Biaya (*reverse-scored* skala 1–5): $\text{Skor} = 1 + 4 \times \frac{\te
 | **ACT-05** | **Lembaga Verifikasi** | Otoritas independen pemeriksa & pengesah dokumen legalitas bahan | Laptop / Smartphone; internet stabil | **Kewenangan verifikasi legalitas tetap penuh di lembaga**; sistem hanya membantu pencatatan & jejak audit |
 | **ACT-06** | **Dinas Perindustrian** | Regulator daerah & fasilitator klinik dokumen | Laptop / Tablet; internet stabil | Kepastian layanan, pemantauan inklusi pemasok kecil & kepatuhan legalitas wilayah |
 | **ACT-07** | **Admin / Operator Koperasi** | Koordinator operasi, konsolidasi pengiriman, dan *data steward* | Smartphone / Laptop; internet sedang–stabil | Kelancaran pembagian kerja, konsolidasi tepat waktu, kualitas data, dan pemantauan indikator MOV |
+| **ACT-07a** | **Inspektur QC** *(sub-peran Admin/Operator Koperasi atau petugas yang ditunjuk; hak tambah-saja pada inspeksi resmi)* | Pemeriksa mutu resmi sebelum pengiriman dan penentu kelulusan QC (*First-Pass Yield*) | Smartphone / Tablet; dukungan *offline* | **Hasil inspeksi objektif dan tidak dapat diubah** (*append-only*, terpisah dari *self-check* perajin) |
 
 ---
 
@@ -265,12 +266,14 @@ Estimasi kompleksitas menggunakan skala Fibonacci (*Poker Planning*, Marchewka B
 | **US-03** | FR-02 | Perajin / Eksportir | *Sebagai* Perajin atau Eksportir, *saya ingin* mengajukan izin akses berkas desain penuh yang otomatis dibubuhi *dynamic watermark* (nama pengunduh + waktu) dan tercatat di log, *sehingga* kolaborasi produksi berjalan legal dan akuntabel. | **Given** pengguna melihat katalog, **When** menekan "Ajukan Akses" lalu disetujui Desainer, **Then** sistem membuka pratinjau/unduhan dengan *watermark* dinamis identitas pengguna & mencatat entri permanen di `audit_logs`. | **Must** | It-2 | 5 | Pembeli baru, Kepercayaan |
 | **US-04** | FR-03 | Eksportir | *Sebagai* Eksportir, *saya ingin* membuat permintaan penawaran (*RFQ*) dan pesanan ekspor dengan spesifikasi terversi (*v1, v2, ...*) yang mengacu pada kapasitas bengkel, *sehingga* tidak ada kesalahpahaman spesifikasi saat produksi. | **Given** Eksportir memilih produk & tenggat kirim, **When** membuat pesanan dan mengubah spesifikasi, **Then** sistem menyimpan riwayat versi spesifikasi secara eksplisit & meminta persetujuan ulang Perajin (*change log*). | **Must** | It-1 | 5 | Waktu pemenuhan, Lolos inspeksi |
 | **US-05** | FR-03 | Perajin | *Sebagai* Perajin, *saya ingin* menerima, menegosiasikan, atau menolak pesanan sesuai kapasitas bengkel serta memperbarui progres produksi (*Diterima → Bahan Siap → Produksi → Pengeringan → Siap QC*), *sehingga* jadwal bengkel realistis dan transparan. | **Given** ada pesanan masuk, **When** Perajin menerima pesanan, **Then** kuota kapasitas bengkel berkurang otomatis dan *timestamp* penerimaan tercatat untuk perhitungan *lead time*. | **Must** | It-1 | 5 | Waktu pemenuhan |
-| **US-06** | FR-05 | Pemasok / Perajin | *Sebagai* Pemasok atau Perajin, *saya ingin* mencatat *batch* asal bahan (jenis kayu/rotan, volume, pemasok, foto dokumen SVLK/nota) yang menghasilkan kode unik *batch* dan *hash* SHA-256 otomatis, *sehingga* asal bahan dapat ditelusuri dan tidak bisa dimanipulasi/diduplikasi. | **Given** bahan diterima di bengkel (online/offline), **When** menginput data *batch* & melampirkan foto dokumen, **Then** sistem memvalidasi kelengkapan format, menghitung *SHA-256 hash* dokumen, mendeteksi duplikasi *hash*, dan menghasilkan kode batch unik (`BCH-YYYY-XXX`). | **Must** | It-2 | 8 | Bukti asal valid |
+| **US-06** | FR-05 | Pemasok / Perajin | *Sebagai* Pemasok atau Perajin, *saya ingin* mencatat *batch* asal bahan (jenis kayu/rotan, volume, pemasok, foto dokumen SVLK/nota) yang menghasilkan kode unik *batch* dan *hash* SHA-256 otomatis, *sehingga* asal bahan dapat ditelusuri, integritas berkas terjaga, dan duplikasi berkas identik terdeteksi; keaslian dokumen tetap diputuskan Lembaga Verifikasi. | **Given** bahan diterima di bengkel (online/offline), **When** menginput data *batch* & melampirkan foto dokumen, **Then** sistem memvalidasi kelengkapan format, menghitung *SHA-256 hash* dokumen, mendeteksi duplikasi *hash*, menghitung ulang hash di server, serta mengecek duplikasi metadata (nomor dokumen + pemasok + tanggal terbit), dan menghasilkan kode batch unik (`BCH-YYYY-XXX`). | **Must** | It-2 | 8 | Bukti asal valid |
 | **US-07** | FR-05 | Pemasok Kecil & Dinas | *Sebagai* Pemasok Kecil yang dokumennya belum lengkap, *saya ingin* tetap dapat mendaftarkan *batch* dengan status **"Terverifikasi Bertahap (Masa Pembinaan)"** dan melihat jadwal klinik dokumen Dinas, *sehingga* saya tidak tersingkir dari pesanan sambil melengkapi legalitas. | **Given** Pemasok Kecil terdaftar dalam program pembinaan Dinas, **When** menginput *batch* dengan dokumen parsial, **Then** sistem memberi tag `PENDING_COACHING` (*Terverifikasi Bertahap*) dengan tenggat masa tenggang (mis. 90 hari) dan menampilkannya pada daftar pendampingan Dinas. | **Must** | It-2 | 5 | Bukti asal valid, Inklusi (Social) |
 | **US-08** | FR-05 | Lembaga Verifikasi | *Sebagai* Petugas Lembaga Verifikasi, *saya ingin* meninjau antrean dokumen *batch* asal bahan dan menetapkan keputusan resmi (**Sah / Perlu Revisi / Ditolak**) beserta catatan resmi, *sehingga* kewenangan verifikasi legalitas tetap sepenuhnya berada di lembaga kami. | **Given** Petugas Lembaga Verifikasi login, **When** membuka *batch* berstatus `MENUNGGU_VERIFIKASI` dan menetapkan status `SAH` / `REVISI` / `DITOLAK`, **Then** status resmi tersimpan *immutable* dengan ID petugas & *timestamp*; aktor lain (termasuk Admin Koperasi) tidak dapat mengubah keputusan tersebut. | **Must** | It-2 | 5 | Bukti asal valid |
-| **US-09** | FR-06 | Perajin / QC Koperasi | *Sebagai* Perajin atau Inspektur QC Koperasi, *saya ingin* mengisi *checklist* inspeksi mutu digital (dimensi, kadar air kayu, *finishing*, kesesuaian spesifikasi + foto bukti) secara *offline* sebelum pengiriman, *sehingga* cacat ditemukan lebih awal dan tingkat lolos inspeksi pertama meningkat. | **Given** pesanan berstatus `SIAP_QC`, **When** mengisi seluruh butir *checklist* mutu & foto bukti (bisa *offline*), **Then** sistem menghitung skor lulus/rework, menyimpan hasil ke pesanan, dan menandai apakah lulus pada inspeksi ke-1 (*First-Pass Yield*). | **Must** | It-2 | 5 | Lolos inspeksi pertama |
-| **US-10** | FR-09 | Perajin / Lapangan | *Sebagai* Perajin di area sinyal lemah, *saya ingin* seluruh fitur inti (profil, progres pesanan, catat *batch*, *checklist* QC) tetap berfungsi penuh saat *offline* (≥72 jam) dan tersinkronisasi otomatis saat koneksi kembali, *sehingga* pekerjaan lapangan tidak terhambat oleh sinyal. | **Given** perangkat dalam mode *offline / airplane mode*, **When** pengguna menyimpan transaksi baru/perubahan, **Then** data langsung tersimpan ke IndexedDB dengan lencana *"Menunggu Sinkronisasi (N)"*; saat online, *Sync Engine* mengirim antrean otomatis dengan tingkat sukses ≥98% & menangani konflik secara aman. | **Must** | It-2 | 13 | Perajin aktif |
-| **US-11** | FR-10 | Admin / Semua Aktor | *Sebagai* Admin Koperasi & Pemilik Data, *saya ingin* sistem menerapkan RBAC ketat, *Data Tiering* (pemisahan data publik/status vs data privat HPP), dan log audit tak terubah (*immutable*), *sehingga* setiap aktor hanya melihat data yang menjadi haknya. | **Given** pengguna login sebagai Eksportir, **When** mengakses halaman pesanan atau profil bengkel, **Then** seluruh kolom HPP & rincian biaya produksi **tidak ditampilkan dan tidak dikirim oleh API**; setiap akses sensitif terekam di `audit_logs`. | **Must** | It-2 | 8 | Seluruh MOV (Kepercayaan) |
+| **US-09** | FR-06 | Perajin / Inspektur QC | *Sebagai* Perajin atau Inspektur QC, *saya ingin* mengisi *checklist* inspeksi mutu digital (dimensi, kadar air kayu, *finishing*, kesesuaian spesifikasi + foto bukti) secara *offline* sebelum pengiriman, *sehingga* cacat ditemukan lebih awal dan tingkat lolos inspeksi pertama meningkat. Perajin melakukan *self-check* (non-resmi); inspeksi resmi dilakukan Inspektur QC dan menjadi dasar perhitungan *First-Pass Yield*. | **Given** pesanan berstatus `SIAP_QC`, **When** mengisi seluruh butir *checklist* mutu & foto bukti (bisa *offline*), **Then** sistem menghitung skor lulus/rework, menyimpan hasil ke pesanan, dan menandai apakah lulus pada inspeksi ke-1 (*First-Pass Yield*). Hasil inspeksi resmi bersifat *append-only* (koreksi hanya dengan rekaman baru, tidak menimpa) dan menyertakan foto bukti. | **Must** | It-2 | 5 | Lolos inspeksi pertama |
+| **US-10a** | FR-09 | Perajin / Lapangan | *Sebagai* Perajin, *saya ingin* fitur inti (profil, progres pesanan) tetap bisa dipakai saat sinyal hilang dan tersimpan di perangkat dengan antrean sinkronisasi dasar, *sehingga* pekerjaan tidak terhenti di area sinyal lemah. | **Given** perangkat *offline*, **When** pengguna menyimpan perubahan, **Then** data tersimpan di IndexedDB dengan lencana "Menunggu Sinkronisasi (N)" dan terkirim otomatis saat aplikasi aktif dan koneksi tersedia (sinkronisasi dasar, tanpa penanganan konflik lanjut). | **Must** | It-1 | 5 | Perajin aktif |
+| **US-10b** | FR-09 | Perajin / Lapangan | *Sebagai* Perajin di area sinyal lemah, *saya ingin* seluruh fitur inti (profil, progres pesanan, catat *batch*, *checklist* QC) berfungsi penuh *offline* ≥72 jam dengan penanganan konflik data yang aman, *sehingga* tidak ada data hilang atau tertimpa. | **Given** perangkat *offline* ≥72 jam, **When** koneksi kembali, **Then** *Sync Engine* mengirim antrean dengan tingkat sukses ≥98%, memakai *idempotency key*, menandai `CONFLICT_REVIEW` pada bentrokan versi, dan tanpa kehilangan data. | **Must** | It-2 | 8 | Perajin aktif |
+| **US-11a** | FR-10 | Semua Aktor | *Sebagai* pengguna, *saya ingin* masuk dengan akun dan peran yang sesuai (autentikasi dan otorisasi dasar), *sehingga* setiap aktor hanya mengakses menu dan data perannya sejak iterasi pertama. | **Given** pengguna login, **When** membuka aplikasi, **Then** menu dan API dibatasi sesuai 7 peran (RBAC dasar) dan token sesi dikelola server. | **Must** | It-1 | 3 | Seluruh MOV (Kepercayaan) |
+| **US-11b** | FR-10 | Admin / Semua Aktor | *Sebagai* Admin Koperasi dan Pemilik Data, *saya ingin* *Data Tiering* penuh (pemisahan data publik/status vs HPP), *audit log append-only*, dan enkripsi data Tier 3 di perangkat, *sehingga* setiap aktor hanya melihat data yang menjadi haknya. | **Given** pengguna login sebagai Eksportir, **When** mengakses pesanan atau profil bengkel, **Then** seluruh kolom HPP **tidak ditampilkan dan tidak dikirim oleh API**; setiap akses sensitif tercatat di `audit_logs` server. | **Must** | It-2 | 5 | Seluruh MOV (Kepercayaan) |
 | **US-12** | FR-11 | Admin / Board / Dinas | *Sebagai* Pengurus Koperasi dan *Project Board*, *saya ingin* melihat Dashboard Pelaporan 6 Indikator MOV (*Baseline vs Realisasi vs Ambang Min 70% vs Target*) dan ekspor data CSV/JSON, *sehingga* capaian proyek dan evaluasi pasca-implementasi dapat diverifikasi secara objektif. | **Given** Admin/Board/Dinas membuka menu *Laporan MOV*, **When** memilih filter lokasi pilot (Jepara/Yogyakarta/Bali/Semua), **Then** sistem menampilkan 6 KPI MOV secara *real-time* dari data operasional serta tombol ekspor CSV/JSON. | **Must** | It-3 | 5 | Seluruh MOV (Verifikasi) |
 | **US-13** | FR-04 | Admin Koperasi | *Sebagai* Koordinator Koperasi, *saya ingin* memecah pesanan ekspor bervolume besar menjadi sub-tugas (*work allocation*) ke beberapa bengkel sesuai sisa kapasitasnya, *sehingga* pesanan besar selesai lebih cepat dan merata ke bengkel kecil. | **Given** pesanan ekspor melebihi kapasitas 1 bengkel, **When** Koordinator membagi kuantitas ke 2–3 bengkel pilot, **Then** tiap bengkel menerima sub-tugas sesuai porsinya dan status pesanan induk teragregasi otomatis. | **Should** | It-3 | 5 | Waktu pemenuhan, Social |
 | **US-14** | FR-07 | Admin Koperasi | *Sebagai* Koordinator Koperasi, *saya ingin* mengelompokkan beberapa pesanan yang telah lulus QC dan sah asal bahannya ke dalam satu jadwal konsolidasi kontainer/pengiriman, *sehingga* biaya logistik turun dan pengiriman ekspor tepat waktu. | **Given** beberapa pesanan di wilayah sama berstatus `LULUS_QC` & batch `SAH`, **When** Koordinator membuat *Konsolidasi Pengiriman*, **Then** sistem menerbitkan daftar muat (*manifest*) konsolidasi dan memperbarui status kirim semua pesanan terkait. | **Should** | It-3 | 5 | Waktu pemenuhan, Margin |
@@ -285,21 +288,22 @@ Estimasi kompleksitas menggunakan skala Fibonacci (*Poker Planning*, Marchewka B
 
 | ID | Kategori | Spesifikasi Target Terukur |
 | :---: | :--- | :--- |
-| **NFR-01** | **Offline-First & Sync** | Fitur inti (profil, progres pesanan, catat *batch*, *checklist* QC) beroperasi penuh secara *offline* minimal **72 jam**; sinkronisasi otomatis saat *online* dengan tingkat keberhasilan **≥ 98%** dan deteksi konflik eksplisit. |
+| **NFR-01** | **Offline-First & Sync** | Fitur inti (profil, progres pesanan, catat *batch*, *checklist* QC) beroperasi penuh secara *offline* minimal **72 jam**; sinkronisasi otomatis saat aplikasi aktif dan koneksi tersedia dengan tingkat keberhasilan **≥ 98%** dan deteksi konflik eksplisit. |
 | **NFR-02** | **Kegunaan (*Usability*)** | Antarmuka *mobile-first* berbahasa Indonesia sederhana, tombol besar (*touch target* ≥ 44px), ikon intuitif; waktu *onboarding* pengguna baru **≤ 30 menit**; skor **System Usability Scale (SUS) ≥ 70**. |
-| **NFR-03** | **Keamanan & Privasi HPP** | Otentikasi berbasis peran (**RBAC** 7 peran), enkripsi data *in-transit* (HTTPS/TLS) & *at-rest*, pemisahan tegas data HPP (*Data Tiering* — *zero leakage* ke eksportir/pesaing), *dynamic watermark* desain, *SHA-256 hash* dokumen, dan *immutable audit log*. |
+| **NFR-03** | **Keamanan & Privasi HPP** | Otentikasi berbasis peran (**RBAC** 7 peran + sub-peran Inspektur QC), enkripsi data *in-transit* (HTTPS/TLS) & *at-rest*, pemisahan tegas data HPP (*Data Tiering* — *zero leakage* ke eksportir/pesaing), *dynamic watermark* desain, *SHA-256 hash* dokumen, dan *immutable audit log*. |
 | **NFR-04** | **Performa** | Waktu muat halaman inti **≤ 3 detik** pada simulasi jaringan lambat (*Slow 3G*); transaksi *offline* tersimpan ke IndexedDB dalam **< 300 ms**. |
 | **NFR-05** | **Ketersediaan (*Availability*)** | Ketersediaan layanan pusat **≥ 99%** pada jam kerja operasional (07.00–21.00 WIB/WITA), ditopang operasi *offline* lokal saat gangguan jaringan. |
-| **NFR-06** | **Kualitas Data** | Validasi input otomatis pada formulir (mencegah format kosong/salah), kelengkapan data pilot **≥ 95%**, keunikan kode *batch* 100%, deteksi duplikasi dokumen via *hash*. |
+| **NFR-06** | **Kualitas Data** | Validasi input otomatis pada formulir (mencegah format kosong/salah), kelengkapan data pilot **≥ 95%**, keunikan kode *batch* 100%, deteksi duplikasi dokumen via *hash*; hash dihitung ulang di server. |
 | **NFR-07** | **Interoperabilitas & Portabilitas** | API REST berstandar terbuka (OpenAPI/JSON), ekspor data penuh ke **CSV/JSON** kapan saja, bebas *vendor lock-in*, kode sumber dan data sepenuhnya milik konsorsium. |
 | **NFR-08** | **Skalabilitas** | Arsitektur mampu berkembang dari **180 bengkel pilot** (3 lokasi) hingga **1.200 bengkel penuh** tanpa perombakan skema basis data. |
+| **NFR-09** | **Pelindungan Data Pribadi** | Persetujuan eksplisit (*consent*) saat *onboarding*, tujuan pemrosesan jelas, hak akses/penghapusan data, kebijakan retensi, dan enkripsi data Tier 3 di perangkat; selaras dengan prinsip UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi. |
 
 ---
 
 ## 2.4 Batasan Scope (In-Scope & Out-of-Scope)
 
 - **In-Scope (Fase 1 / Pilot 8 Bulan):**
-  1. Implementasi aplikasi PWA *mobile-first* & *offline-first* mencakup seluruh kebutuhan **Must** (`US-01` s.d. `US-12`) dan **Should** versi terukur (`US-13` s.d. `US-16`), serta spesifikasi *adapter* API (`US-17`).
+  1. Implementasi aplikasi PWA *mobile-first* & *offline-first* mencakup seluruh kebutuhan **Must** (`US-01` s.d. `US-12`, termasuk `US-10a/10b` dan `US-11a/11b`) dan **Should** versi terukur (`US-13` s.d. `US-16`), serta spesifikasi *adapter* API (`US-17`).
   2. Operasionalisasi pilot di **3 lokasi layanan** (Jepara, Yogyakarta, Bali — ±180 bengkel).
   3. Studi lapangan, penyusunan standar data, kebijakan akses data/IP, pelatihan berjenjang, *coaching* lapangan, *UAT*, uji keamanan, dokumentasi (*runbook*, panduan pengguna, ADR), dan serah terima ke operator koperasi.
 - **Out-of-Scope (Di Luar Fase 1):**
@@ -318,11 +322,11 @@ Bagian ini dirancang secara khusus untuk **mempertahankan rancangan sistem (*sys
 
 | Aktor | Kepentingan / Kekhawatiran Utama | Risiko jika Tidak Dijaga | Mekanisme Teknis dalam Desain Sistem | Bukti yang Dapat Didemokan di Aplikasi |
 | :--- | :--- | :--- | :--- | :--- |
-| **Perajin (1.200 bengkel)** | Takut **HPP bocor** ke pesaing/eksportir; takut **desain ditiru**; sinyal lemah & literasi terbatas | Perajin menolak input data (adopsi gagal, MOV tidak tercapai) | 1. **Data Tiering & Field-Level Isolation:** Entitas `workshop_costs` (HPP & margin) terikat ketat pada `workshop_id` pemilik; API DTO untuk Eksportir/bengkel lain **tidak pernah menyertakan field HPP**.<br>2. **Offline-First PWA (IndexedDB + Outbox Queue)** & UI sederhana berbahasa Indonesia. | Login sebagai **Perajin** → isi kalkulator HPP & lihat margin (16%). Pindah akun ke **Eksportir** atau **Perajin Lain** → rincian HPP **sama sekali tidak terlihat** (hanya status produksi & harga kesepakatan). Matikan internet (*Airplane Mode*) → input tetap sukses. |
+| **Perajin (1.200 bengkel)** | Takut **HPP bocor** ke pesaing/eksportir; takut **desain ditiru**; sinyal lemah & literasi terbatas | Perajin menolak input data (adopsi gagal, MOV tidak tercapai) | 1. **Data Tiering & Field-Level Isolation:** Entitas `workshop_costs` (HPP & margin) terikat ketat pada `workshop_id` pemilik; API DTO untuk Eksportir/bengkel lain **tidak pernah menyertakan field HPP**.<br>2. **Offline-First PWA (IndexedDB + Outbox Queue)** & UI sederhana berbahasa Indonesia. | Login sebagai **Perajin** → isi kalkulator HPP & lihat margin (16,5%). Pindah akun ke **Eksportir** atau **Perajin Lain** → rincian HPP **sama sekali tidak terlihat** (hanya status produksi & harga kesepakatan). Matikan internet (*Airplane Mode*) → input tetap sukses. |
 | **Desainer** | Takut **file desain penuh dicuri/disalin** tanpa izin dan tanpa atribusi | Desainer menarik aset kreatif; kolaborasi desain gagal | 1. **Two-Tier Design Catalog:** Metadata & *thumbnail* pratinjau terbuka untuk katalog, tetapi berkas penuh terkunci.<br>2. **Explicit Access Grant Workflow:** Harus diajukan & disetujui Desainer dengan batas waktu.<br>3. **Dynamic Canvas Watermark** (nama pengunduh + ID + *timestamp*) & **Immutable Audit Log**. | Login sebagai **Eksportir/Perajin** → berkas penuh terkunci → klik *Ajukan Akses*. Login sebagai **Desainer** → klik *Setujui*. Kembali ke pemohon → pratinjau terbuka dengan **watermark nama & waktu** dan tercatat di menu *Audit Log*. |
 | **Eksportir & Pembeli (60)** | Menuntut **transparansi kapasitas, mutu QC, dan keabsahan asal bahan** agar pengiriman tepat waktu | Eksportir tidak percaya sistem & kembali menekan perajin secara informal | **Status-Level Transparency Dashboard (*Read-Only*):** Menyajikan sisa kapasitas bengkel riil, riwayat versi spesifikasi pesanan, skor *First-Pass QC* beserta bukti foto, dan status resmi asal bahan (`SAH` / `TERVERIFIKASI BERTAHAP`) **tanpa melanggar privasi HPP**. | Login sebagai **Eksportir** → buka *Portal Eksportir* → cek kapasitas 3 lokasi pilot, status QC pesanan, dan kode *batch* bahan berstatus `SAH` dengan tanda tangan digital waktu verifikasi. |
 | **Pemasok Kecil (bagian dari 40)** | Khawatir **tersisih otomatis** karena kelengkapan dokumen administratif masih proses | Rantai pasok lokal terputus; tujuan inklusi sosial gagal | **Inclusive Verification State Machine:** Tidak menerapkan pemblokiran biner (*hard block*). Menyediakan status **`TERVERIFIKASI_BERTAHAP`** dengan *grace period* (masa pembinaan) yang terhubung ke modul **Klinik Dokumen Dinas**. | Login sebagai **Pemasok Kecil** → unggah *batch* dengan dokumen parsial → sistem tetap menerima dengan status kuning **`Terverifikasi Bertahap (Masa Pembinaan)`** dan tampil di daftar pendampingan Dinas. |
-| **Lembaga Verifikasi** | **Kewenangan hukum verifikasi legalitas** harus tetap di lembaga (bukan digantikan aplikasi/koperasi) | Masalah hukum, dokumen palsu lolos, kredibilitas ekspor hancur | **Strict Role Separation + SHA-256 Document Hashing:** Hanya akun `VERIFIER` yang memiliki hak mengubah `verification_status` menjadi `SAH` / `DITOLAK`. Sistem hanya membantu cek format & deteksi duplikasi berkas lewat *SHA-256 hash*. Admin Koperasi **diblokir** mengubah status verifikasi. | Login sebagai **Admin Koperasi** → tombol verifikasi *batch* bersifat *disabled / read-only*. Login sebagai **Lembaga Verifikasi** → cek *SHA-256 hash* (alert otomatis jika duplikat) lalu klik **Sahkan Batch**. |
+| **Lembaga Verifikasi** | **Kewenangan hukum verifikasi legalitas** harus tetap di lembaga (bukan digantikan aplikasi/koperasi) | Masalah hukum, dokumen palsu lolos, kredibilitas ekspor hancur | **Strict Role Separation + SHA-256 Document Hashing:** Hanya akun `VERIFIER` yang memiliki hak mengubah `verification_status` menjadi `SAH` / `DITOLAK`. Sistem hanya membantu cek format & deteksi duplikasi berkas lewat *SHA-256 hash* (hash menjamin integritas, bukan keaslian; keaslian tetap keputusan lembaga). Admin Koperasi **diblokir** mengubah status verifikasi. | Login sebagai **Admin Koperasi** → tombol verifikasi *batch* bersifat *disabled / read-only*. Login sebagai **Lembaga Verifikasi** → cek *SHA-256 hash* (alert otomatis jika duplikat) lalu klik **Sahkan Batch**. |
 | **Dinas Perindustrian & Konsorsium** | Butuh **bukti keberhasilan terukur (MOV)**, kepastian layanan, dan keberlanjutan tanpa *vendor lock-in* | Proyek jadi "gajah putih" atau terjebak biaya vendor jangka panjang | **MOV Verification Dashboard** (*Baseline vs Realisasi vs Ambang 70% vs Target*), **Ekspor CSV/JSON terbuka**, arsitektur **Open-Source / Standar Terbuka**, dan *Audit Trail* menyeluruh. | Login sebagai **Dinas / Admin Koperasi** → buka *Dashboard MOV* → filter Jepara/Yogyakarta/Bali → klik *Ekspor JSON/CSV* untuk audit independen. |
 
 ---
@@ -338,6 +342,16 @@ Bagian ini dirancang secara khusus untuk **mempertahankan rancangan sistem (*sys
 | **Kesesuaian Kasus KriyaEkspor** | **100% cocok:** 1 *codebase* melayani HP Perajin/Pemasok (*mobile-first*) sekaligus Laptop Eksportir/Lembaga/Dinas (*responsive*); ringan untuk HP kelas bawah; **bebas *vendor lock-in*** (selaras ADR) | Perlu buat portal web terpisah untuk Eksportir & Lembaga Verifikasi; *build* berat | Tidak cocok untuk area sinyal lemah |
 | **Pengembangan di VS Code & Demo 1-on-1** | **Paling cepat, stabil, dan mulus untuk demo:** langsung jalan di HP via HTTPS (Vercel/Netlify/localhost), tanpa drama *build* Android Studio, dan *Airplane Mode* bisa langsung diuji di depan dosen | Risiko kendala *build* SDK / koneksi USB / perangkat iOS saat demo | Tidak bisa mendemokan mode *offline* |
 
+**Keterbatasan PWA pada iOS/Safari dan Mitigasinya (diakui secara terbuka dalam rancangan):**
+
+| Keterbatasan | Dampak | Mitigasi dalam Rancangan |
+| :--- | :--- | :--- |
+| *Background Sync API* tidak didukung di iOS | Data tidak tersinkron saat aplikasi tertutup | Sinkronisasi dipicu saat aplikasi dibuka/*foreground*, saat event `online`, dan lewat tombol **"Sinkronkan sekarang"**. *Background Sync* hanya peningkatan opsional di Android Chrome. |
+| Penyimpanan situs (IndexedDB/*cache*) dapat dibersihkan setelah ±7 hari tanpa penggunaan; semua browser iOS memakai mesin WebKit | Data *offline* yang belum tersinkron dapat hilang | Wajib *install* ke *Home Screen* saat *onboarding*; panggil `navigator.storage.persist()`; tampilkan indikator **"Terakhir sinkron"** dan peringatan bila > 5 hari; sinkronisasi dipaksa saat aplikasi dibuka. |
+| Perilaku penyimpanan pada PWA yang di-*install* ke *Home Screen* tidak dijelaskan tegas oleh dokumentasi Apple | Jaminan retensi belum pasti | Diuji di perangkat nyata pada Iterasi 2 (uji lapangan *Airplane Mode* 72 jam). |
+
+Perangkat utama target adalah **Android** (sesuai profil ACT-01); iOS didukung dengan mitigasi di atas.
+
 ### Rekomendasi Tech Stack (100% Open-Source, Ringan & Optimal di VS Code)
 
 | Lapisan | Teknologi Direkomendasikan | Alasan Pemilihan |
@@ -347,7 +361,7 @@ Bagian ini dirancang secara khusus untuk **mempertahankan rancangan sistem (*sys
 | **Database Lokal Offline** | **IndexedDB via `Dexie.js`** | Penyimpanan lokal terstruktur berkapasitas besar di browser mobile; mendukung indeks, query cepat, tabel `sync_queue` (*Outbox Pattern*), dan *seed data* otomatis pada kunjungan pertama. |
 | **Styling & Komponen UI** | **Tailwind CSS + `lucide-react`** | Cepat membangun antarmuka *mobile-first* dengan *bottom navigation bar*, kontras tinggi, tombol besar ramah literasi dasar, dan responsif untuk desktop (Portal Eksportir/Dinas). |
 | **Keamanan Sisi Klien** | **Web Crypto API (`SubtleCrypto` SHA-256)** & **HTML5 Canvas Watermark** | Menghitung *hash* SHA-256 dokumen asal bahan secara lokal meski sedang *offline*, dan merender *dynamic watermark* pada pratinjau desain tanpa layanan berbayar. |
-| **Backend & Sync API (Opsional / Modular)** | **Node.js + Express + SQLite/PostgreSQL (REST API OpenAPI)** + *Local Sync Simulator* | Arsitektur bersih berbasis *Repository/Sync Adapter*: dapat tersambung ke REST API sungguhan maupun mode *simulated cloud sync* lokal sehingga demo di depan dosen **dijamin tidak pernah gagal karena Wi-Fi kampus**. |
+| **Backend & Sync API (Wajib)** | **Node.js + Express (atau Fastify) + TypeScript, PostgreSQL (SQLite untuk lingkungan lokal), REST API OpenAPI, JWT access/refresh token, validasi skema Zod** | Seluruh kontrol keamanan (RBAC, *Data Tiering*, verifikasi ulang *hash* di server, *audit log append-only*, *watermark* sisi server) hanya dapat dijamin bila ditegakkan di server, karena kontrol di klien tidak dapat dipercaya. Arsitektur *Repository/Sync Adapter* tetap dipertahankan. Mode ***Local Sync Simulator*** hanya cadangan demo (dengan *feature flag*) agar demo tidak bergantung pada Wi-Fi kampus, dan **tidak dijadikan dasar klaim keamanan**. |
 | **Visualisasi Grafik MOV** | **`recharts`** (atau SVG ringan) | Menampilkan progres 6 indikator MOV (*Baseline vs Realisasi vs Target*) dan grafik margin privat perajin secara bersih dan ringan. |
 
 ---
@@ -432,11 +446,11 @@ flowchart LR
 flowchart TB
     subgraph Client_Device["Perangkat Mobile / Browser Pengguna (PWA Offline-First)"]
         UI["UI Layer (React + TypeScript + Tailwind)\nMobile-First Bottom Nav / Responsive Desktop"]
-        RBAC_UI["Client RBAC Guard & Dynamic Watermark Canvas"]
+        RBAC_UI["Client Guard (UX saja) & Watermark Overlay (lapisan tambahan)"]
         Crypto["Web Crypto API (SHA-256 Hash Generator)"]
         AppLogic["Domain Service Layer\n(Order, Batch, QC, Design IP, Private HPP, MOV Calc)"]
         SW["Service Worker (Workbox)\nApp Shell & Static Asset Cache"]
-        IDB[("IndexedDB (Dexie.js)\nLocal Store + sync_queue + audit_logs")]
+        IDB[("IndexedDB (Dexie.js)\nLocal Store (per pengguna, Tier 3 terenkripsi) + sync_queue")]
     end
 
     subgraph Network_Layer["Koneksi Internet (Sering Terputus / Slow 3G)"]
@@ -445,7 +459,7 @@ flowchart TB
 
     subgraph Server_Layer["Backend & Data Layer (Standar Terbuka — REST API / OpenAPI)"]
         API["REST API Gateway + JWT Auth + Server RBAC Policy"]
-        DataTier["Data Tiering Middleware\n(Strip HPP untuk Non-Pemilik & Cek Access Grant IP)"]
+        DataTier["Data Tiering Middleware\n(Strip HPP untuk Non-Pemilik & Cek Access Grant IP)\nServer-side Watermark & Audit Log Append-Only"]
         DB[("Database Relasional\nPostgreSQL / SQLite")]
         ObjStore[("Object Storage\nFoto QC, Dokumen Batch, Berkas Desain Terenkripsi")]
         ExtAdapter["Integration Adapter (Could / Fase 2)\nEkspor JSON/CSV & Webhook Lembaga Verifikasi"]
@@ -463,6 +477,8 @@ flowchart TB
     DataTier --> ObjStore
     API --> ExtAdapter
 ```
+
+*Penegakan RBAC, Data Tiering, watermark, dan audit log dilakukan di server; lapisan klien hanya mendukung pengalaman pengguna.*
 
 ### b. Sequence Diagram: Transaksi Offline hingga Sinkronisasi Otomatis (*Outbox Pattern*)
 
@@ -518,11 +534,24 @@ sequenceDiagram
 | Penawaran & Pesanan Terversi | R/U (Terima/Progres) | R (Terkait) | — | **CRU (Buat/Revisi)** | R (Terkait) | R (Agregat) | R/U (Bagi Kerja) |
 | Batch Asal Bahan & Upload Dokumen | CR (Milik) | — | **CR (Milik)** | R (Status saja) | **R (Penuh)** | R | R |
 | **Keputusan Verifikasi Legalitas** | R | — | R | R | **CRUD (Otoritas Penuh)** | R | **R ONLY (Diblokir ubah)** |
-| Checklist Inspeksi Mutu (QC) | CR | — | — | R | R | R | **CRU (Audit QC)** |
+| Checklist Inspeksi Mutu (QC) | CR (self-check, non-resmi) | — | — | R | R | R | **CR Inspeksi Resmi (append-only, tanpa U/D)** |
 | Pembagian Kerja & Konsolidasi | R (Sub-tugas) | — | — | R (Manifest) | R | R | **CRUD** |
 | **Rincian HPP & Margin Bengkel (Tier 3)** | **CRUD (Milik Sendiri)** | **DENY** | **DENY** | **DENY (Stripped)** | **DENY** | **Agregat Anonim** | **Agregat Anonim** |
 | Laporan 6 Indikator MOV & Ekspor | R (Ringkas) | — | — | R (Ringkas) | R | **R + Export** | **R + Export** |
 | Log Audit (*Immutable*) | R (Terkait) | R (Akses Desain) | — | — | R | R | **R ONLY (No Delete)** |
+
+### c. Keamanan Sisi Perangkat (Offline) dan Batasan yang Diakui
+
+Karena data disimpan lokal di perangkat pengguna, rancangan menambahkan kontrol berikut. **Server adalah penegak keamanan yang otoritatif; kontrol klien hanya lapisan pendukung dan UX.**
+
+1. **Basis data lokal per pengguna.** Satu database lokal per pengguna (mis. `kriya_{userId}`), ditutup/dihapus saat *logout*. Fitur *Quick Role Switcher* hanya tersedia pada *build* demo (*feature flag*) dan **dinonaktifkan pada produksi**.
+2. **Enkripsi data Tier 3 di perangkat.** Field HPP (`material_cost`, `labor_cost`, `overhead_cost`, `net_margin_pct`) dienkripsi AES-GCM (Web Crypto API) dengan kunci turunan PIN pengguna (PBKDF2). Bila perangkat hilang atau dipakai bersama, HPP tidak dapat dibaca tanpa PIN.
+3. **Berkas desain penuh (Tier 2) tidak pernah di-*cache* secara *offline*.** Hanya tersedia saat *online* melalui URL bertanda tangan berumur pendek, dengan ***watermark* dirender di server** (mis. `sharp`/`pdf-lib`) memuat nama pengguna, ID, dan *timestamp*. *Watermark* di klien hanya lapisan tambahan.
+4. **Batasan yang diakui.** *Watermark* tidak mencegah pengambilan foto layar. Tujuannya adalah **deterensi dan keterlacakan** (nama, waktu, *audit log*), bukan pencegahan mutlak.
+5. ***Audit log* resmi bersifat *append-only* di server** (hak basis data hanya `INSERT`, kolom `prev_hash` membentuk rantai *tamper-evident*). Salinan di perangkat hanya antrean sinkronisasi (`sync_queue`), bukan log resmi.
+6. **Integritas dokumen.** *SHA-256 hash* dihitung di klien (agar berfungsi *offline*) dan **dihitung ulang di server**. *Hash* membuktikan integritas berkas dan mendeteksi berkas identik; **keaslian dokumen tetap diputuskan Lembaga Verifikasi**. Deteksi duplikasi ditambah kunci metadata (nomor dokumen + pemasok + tanggal terbit) karena foto ulang dokumen yang sama menghasilkan *hash* berbeda.
+7. **Agregat HPP anonim** untuk laporan MOV hanya ditampilkan bila minimal **5 bengkel** per sel agregasi (k-anonymity, k ≥ 5).
+8. **Kepatuhan pelindungan data pribadi.** Rancangan mengikuti prinsip UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi: persetujuan eksplisit (*consent*) saat *onboarding*, tujuan pemrosesan yang jelas, hak akses/penghapusan data, dan kebijakan retensi.
 
 ---
 
@@ -542,6 +571,8 @@ erDiagram
     DESIGNS ||--o{ DESIGN_ACCESS_GRANTS : restricts_ip
     USERS ||--o{ DESIGN_ACCESS_GRANTS : requests_or_approves
     DESIGNS ||--o{ ORDERS : specifies
+    ORDERS ||--o{ ORDER_BATCHES : uses
+    MATERIAL_BATCHES ||--o{ ORDER_BATCHES : used_in
     ORDERS ||--o{ ORDER_SPEC_REVISIONS : tracks_versions
     ORDERS ||--o{ WORK_ALLOCATIONS : splits_into
     ORDERS ||--o{ QC_INSPECTIONS : inspected_by
@@ -552,6 +583,9 @@ erDiagram
         string id PK
         string name
         string role "PERAJIN|DESAINER|PEMASOK|EKSPORTIR|VERIFIER|DINAS|ADMIN"
+        string password_hash
+        string pin_hash
+        string status "AKTIF|NONAKTIF"
         string workshop_id FK
         string supplier_id FK
         string location "Jepara|Yogyakarta|Bali"
@@ -565,7 +599,10 @@ erDiagram
         int weekly_capacity_units
         int used_capacity_units
         boolean is_active_30d
+        int version
+        int server_seq
         string updated_at
+        string deleted_at
     }
 
     DESIGNS {
@@ -577,7 +614,11 @@ erDiagram
         string thumbnail_url
         string full_blueprint_ref "Tier-2 Protected"
         string access_level "RESTRICTED|OPEN"
+        int version
+        int server_seq
         string created_at
+        string updated_at
+        string deleted_at
     }
 
     DESIGN_ACCESS_GRANTS {
@@ -606,11 +647,24 @@ erDiagram
         string workshop_id FK
         string material_type
         float volume_m3
-        string doc_filename
+        string doc_file_ref
+        string doc_number
+        string doc_issue_date
+        string coaching_deadline
         string doc_sha256_hash "Anti-duplikasi & integritas"
         string verification_status "MENUNGGU|TERVERIFIKASI_BERTAHAP|SAH|REVISI|DITOLAK"
-        string sync_status "SYNCED|PENDING"
+        string sync_status "SYNCED|PENDING|CONFLICT_REVIEW"
+        int version
+        int server_seq
         string created_at
+        string updated_at
+        string deleted_at
+    }
+
+    ORDER_BATCHES {
+        string id PK
+        string order_id FK
+        string batch_id FK
     }
 
     VERIFICATION_RECORDS {
@@ -629,15 +683,18 @@ erDiagram
         string buyer_name
         boolean is_new_buyer_12m
         string design_id FK
-        string batch_id FK
         string consolidation_id FK
         int quantity
         int spec_version
-        float agreed_price_total
-        string status "PENAWARAN|DITERIMA|PRODUKSI|PENGERINGAN|SIAP_QC|LULUS_QC|TERKIRIM"
+        numeric agreed_price_total
+        string status "PENAWARAN|DITERIMA|PRODUKSI|PENGERINGAN|SIAP_QC|LULUS_QC|TERKIRIM|CONFLICT_REVIEW"
         string ordered_at
         string shipped_at
-        string sync_status "SYNCED|PENDING"
+        string sync_status "SYNCED|PENDING|CONFLICT_REVIEW"
+        int version
+        int server_seq
+        string updated_at
+        string deleted_at
     }
 
     ORDER_SPEC_REVISIONS {
@@ -655,21 +712,31 @@ erDiagram
         string workshop_id FK
         int allocated_qty
         string status "DITUGASKAN|PROSES|SELESAI"
+        int version
+        int server_seq
+        string updated_at
+        string deleted_at
     }
 
     QC_INSPECTIONS {
         string id PK
         string order_id FK
+        string inspection_type "SELF_CHECK|OFFICIAL"
         int attempt_no "1 = First-Pass"
         boolean check_dimension
         boolean check_moisture_ok
         boolean check_finishing
         boolean check_spec_match
         boolean passed
+        string photo_refs
         string notes
         string inspector_id FK
-        string sync_status "SYNCED|PENDING"
+        string sync_status "SYNCED|PENDING|CONFLICT_REVIEW"
+        int version
+        int server_seq
         string inspected_at
+        string updated_at
+        string deleted_at
     }
 
     SHIPMENT_CONSOLIDATIONS {
@@ -684,10 +751,10 @@ erDiagram
         string id PK
         string workshop_id FK "STRICT OWNER ONLY"
         string order_id FK
-        float material_cost
-        float labor_cost
-        float overhead_cost
-        float revenue_received
+        numeric material_cost
+        numeric labor_cost
+        numeric overhead_cost
+        numeric revenue_received
         float net_margin_pct
     }
 
@@ -699,25 +766,44 @@ erDiagram
         string target_entity
         string target_id
         string metadata_json
+        string prev_hash
         string created_at
     }
 ```
 
-### b. Tabel Tambahan Khusus *Offline-First* di IndexedDB (`sync_queue`)
+*Pada implementasi, uang memakai NUMERIC(14,2) atau integer rupiah; ID memakai UUID; waktu memakai timestamptz.*
+
+### b. Tabel Tambahan Khusus *Offline-First* di IndexedDB (`sync_queue`) dan Server (`sync_mutations`)
+
+**Tabel Klien (`sync_queue` — IndexedDB):**
 
 | Kolom | Tipe | Fungsi |
 | :--- | :--- | :--- |
 | `id` | `string (UUID)` | *Idempotency key* untuk mencegah duplikasi saat retry sinkronisasi |
 | `entity` | `string` | Nama tabel target (`workshops`, `material_batches`, `qc_inspections`, `orders`, dll.) |
 | `entity_id` | `string` | ID rekaman yang dibuat/diubah secara *offline* |
-| `operation` | `CREATE \| UPDATE` | Jenis mutasi |
+| `operation` | `CREATE \| UPDATE \| DELETE (soft delete)` | Jenis mutasi |
+| `base_version` | `int` | Versi rekaman saat terakhir dibaca klien (dasar *optimistic locking*) |
 | `payload_json` | `string` | Salinan data yang akan dikirim ke server |
-| `status` | `PENDING \| SYNCED \| CONFLICT` | Status antrean sinkronisasi |
+| `status` | `PENDING \| SYNCED \| CONFLICT \| FAILED` | Status antrean sinkronisasi |
+| `retry_count` | `int` | Jumlah percobaan pengiriman ulang ke server |
+| `last_error` | `string` | Pesan galat terakhir bila pengiriman gagal atau konflik |
 | `created_at` | `ISO Timestamp` | Waktu mutasi dibuat di perangkat lokal |
+
+**Tabel Server (`sync_mutations` — Idempotensi & Audit Sinkronisasi):**
+
+| Kolom | Tipe | Fungsi |
+| :--- | :--- | :--- |
+| `mutation_id` | `UUID (PK)` | *Idempotency key* unik dari klien untuk mencegah penerapan ganda |
+| `user_id` | `UUID (FK)` | Identitas pengguna yang mengirim mutasi |
+| `entity` | `string` | Nama entitas target yang diperbarui |
+| `entity_id` | `UUID` | ID rekaman target pada basis data server |
+| `applied_at` | `timestamptz` | Waktu mutasi diterapkan di server |
+| `result` | `string` | Hasil pemrosesan (`APPLIED`, `CONFLICT`, `REJECTED`) |
 
 ---
 
-## 3.7 Architecture Decision Records (ADR-01 s.d. ADR-04)
+## 3.7 Architecture Decision Records (ADR-01 s.d. ADR-05)
 
 | ID | Keputusan Arsitektur | Konteks & Pilihan yang Dipertimbangkan | Keputusan Dipilih | Konsekuensi & Mitigasi | Status |
 | :---: | :--- | :--- | :--- | :--- | :---: |
@@ -725,12 +811,11 @@ erDiagram
 | **ADR-02** | **Katalog Desain Akses Berlapis & Dynamic Watermark** | Desainer & perajin menolak katalog terbuka karena takut desain ditiru. Pilihan: Katalog terbuka penuh vs **Akses terbatas berlapis + *Access Grant* + *Watermark* + *Audit Log***. | **Akses terbatas berlapis (*Two-Tier*)** dengan persetujuan eksplisit Desainer dan *Dynamic Watermark*. | Menambah 1 langkah persetujuan akses, tetapi membangun kepercayaan desainer/perajin dan menurunkan risiko pencurian IP (R02). | **Disetujui Board** |
 | **ADR-03** | **Pencatatan Asal Bahan *Per Batch* + Hash SHA-256** | Pencatatan per unit terlalu berat bagi bengkel kecil dan mahal di fase pilot. Pilihan: Pencatatan per unit vs **Pencatatan per *batch* + *SHA-256 hash* dokumen**. | **Pencatatan per *batch*** (pencatatan per unit ditunda ke Fase 2) dilengkapi deteksi duplikasi berbasis *SHA-256 hash*. | Ringan dipakai di HP perajin, hemat biaya & jadwal, serta sudah mencukupi standar verifikasi legalitas lembaga. | **Disetujui Board** |
 | **ADR-04** | **Verifikasi Manual oleh Lembaga + *Adapter* Terbuka** | Verifikasi legalitas adalah kewenangan hukum lembaga independen; integrasi API resmi berisiko tinggi pada jadwal pilot (R06). Pilihan: Integrasi API resmi penuh sejak awal vs **Verifikasi manual pada sistem oleh petugas lembaga + *Adapter* terbuka**. | **Verifikasi resmi oleh peran `VERIFIER` di dalam sistem** (disertai status *Terverifikasi Bertahap* bagi pemasok kecil), plus *adapter* JSON/OpenAPI untuk integrasi masa depan. | Menghilangkan ketergantungan jadwal pihak eksternal (R06), menjaga legitimasi hukum lembaga, dan menjaga inklusi pemasok kecil. | **Disetujui Board** |
+| **ADR-05** | **Backend Wajib dan Keamanan Sisi Perangkat** | Klaim keamanan (RBAC, *Data Tiering*, *audit log*, *watermark*) tidak dapat dijamin di klien. Pilihan: PWA murni tanpa server vs **PWA + backend wajib dengan enkripsi data Tier 3 di perangkat**. | **PWA + backend wajib** (server sebagai penegak keamanan); data Tier 3 terenkripsi di perangkat; desain penuh tidak di-*cache offline*; *watermark* dirender di server. | Menambah komponen server dan biaya pengelolaan, tetapi membuat klaim keamanan dapat dipertahankan; batasan *watermark* (tidak mencegah foto layar) diakui secara terbuka. | **Disetujui Board** |
 
 ---
 
 ## 3.8 Requirements Traceability Matrix (RTM)
-
-*(Telah diselaraskan secara konseptual: seluruh kebutuhan fungsional dipetakan ke Project Objective **Scope** dan **Quality**, yang secara kolektif menggerakkan 6 indikator **MOV**).*
 
 | Indikator MOV | Project Objective Terkait | User Story / FR | Modul / Deliverable Sistem | Kriteria Penerimaan (*Acceptance Criteria*) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -738,7 +823,7 @@ erDiagram
 | Waktu pemenuhan (`45 → ≤30 hari`) | Scope, Schedule, Quality | US-01, US-04, US-05, US-13, US-14, US-16 (FR-01, 03, 04, 07) | Modul Profil/Kapasitas, Pesanan, Pembagian Kerja & Konsolidasi | Profil terisi ≤10 menit; kuota kapasitas berkurang otomatis; *lead time* pilot terukur dari *timestamp* |
 | Perajin dapat pembeli baru (`15% → ≥35%`) | Scope, Quality | US-01, US-02, US-03, US-16 (FR-01, FR-02) | Katalog Desain Berlapis IP & Portal Eksportir | ≥90% bengkel pilot berprofil lengkap; katalog ber-watermark & izin akses dipakai eksportir |
 | Batch bukti asal valid (`65% → ≥95%`) | Scope, Quality | US-06, US-07, US-08, US-17 (FR-05, FR-10) | Modul Batch Asal Bahan (SHA-256), Pembinaan Pemasok & Verifikasi Lembaga | ≥85% batch pilot lengkap; duplikasi *hash* terdeteksi otomatis; hanya `VERIFIER` dapat mengesahkan |
-| Perajin aktif (`30% → ≥85%`) | Scope, Quality | US-10, US-11 (FR-09, FR-10) | PWA *Offline-First* (IndexedDB + Sync Queue) & Onboarding | Aplikasi bekerja penuh saat *Airplane Mode*; sukses sinkronisasi ≥98%; skor kegunaan SUS ≥70 |
+| Perajin aktif (`30% → ≥85%`) | Scope, Quality | US-10a, US-10b, US-11a, US-11b (FR-09, FR-10, NFR-09) | PWA *Offline-First* (IndexedDB + Sync Queue) & Onboarding | Aplikasi bekerja penuh saat *Airplane Mode*; sukses sinkronisasi ≥98%; skor kegunaan SUS ≥70 |
 | Margin bersih perajin (`12% → ≥18%`) | Scope, Quality | US-12, US-14, US-15 (FR-08, FR-11) | Kalkulator/Dashboard Margin Privat (Tier 3) & Laporan MOV | Rincian HPP 100% terisolasi dari Eksportir/bengkel lain; agregasi & ekspor laporan MOV akurat |
 
 ---
@@ -756,7 +841,7 @@ erDiagram
 
 ### b. Rancangan Data Awal (*Seed Data* Realistis untuk Demo Deliverable 2)
 Saat aplikasi pertama kali dijalankan di perangkat mobile, `Dexie.js` secara otomatis mengisi *seed data* realistis dari **3 lokasi pilot** agar aplikasi langsung hidup dan dapat diuji tanpa input kosong:
-1. **7 Akun Demo Siap Pakai (1 per Aktor Utama):**
+1. **8 Akun Demo Siap Pakai (2 Perajin + 1 akun untuk tiap aktor lain):**
    - `Perajin`: **Pak Bambang** — *Bengkel Jati Lestari* (Jepara) & **Ibu Sari** — *Sanggar Rotan Kreasi* (Yogyakarta)
    - `Desainer`: **Raka Pratama** — *Studio Desain Nusantara* (Yogyakarta)
    - `Pemasok Kecil`: **Pak Hadi** — *Pemasok Kayu Rakyat Muria* (Jepara, status: *Masa Pembinaan Dinas*)
@@ -774,7 +859,7 @@ Saat aplikasi pertama kali dijalankan di perangkat mobile, `Dexie.js` secara oto
 1. **Skenario 1 — Pembuktian *Offline-First* di Mobile Device (Kepentingan Perajin):**
    - Login sebagai **Pak Bambang (Perajin Jepara)** → aktifkan *Airplane Mode* (atau *toggle* Mode Offline) → perbarui kapasitas bengkel & isi **Checklist Inspeksi Mutu QC** untuk pesanan `ORD-2026-004` (`SIAP_QC` → `LULUS_QC`). Tunjukkan data langsung tersimpan dengan lencana **"Offline — 2 Antrean Sync"**. Nyalakan internet kembali → tunjukkan *auto-sync* berhasil (0 antrean).
 2. **Skenario 2 — Pembuktian Privasi HPP / *Data Tiering* (Konflik Perajin vs Eksportir):**
-   - Tetap di akun **Pak Bambang** → buka **Dashboard Margin Privat** → tunjukkan rincian HPP (bahan, upah, *overhead*) dan margin bersih 16,8%.
+   - Tetap di akun **Pak Bambang** → buka **Dashboard Margin Privat** → tunjukkan rincian HPP (bahan, upah, *overhead*) dan margin bersih 16,5%.
    - Ganti peran ke **PT IndoCraft (Eksportir)** → buka pesanan yang sama (`ORD-2026-004`) → buktikan bahwa **kapasitas bengkel, status lulus QC, dan status legalitas bahan terlihat jelas**, tetapi **rincian HPP 100% tersembunyi/diblokir**.
 3. **Skenario 3 — Pembuktian Proteksi IP Desain (Kepentingan Desainer):**
    - Sebagai **Eksportir**, buka katalog desain *Jepara Teak Chair* → berkas penuh terkunci → klik **"Ajukan Akses Desain"**.
@@ -828,12 +913,14 @@ flowchart TB
 
 | Dimensi | Iterasi 1 (Fondasi Kapasitas & Pesanan) | Iterasi 2 (Legalitas, Mutu, Offline & Keamanan) | Iterasi 3 (Konsolidasi, Margin Privat & Serah Terima) |
 | :--- | :--- | :--- | :--- |
-| **Tujuan Bisnis** | Mewujudkan visibilitas kapasitas bengkel & penawaran/pesanan terversi | Mewujudkan bukti asal bahan per *batch*, inspeksi QC, *offline-first*, dan proteksi IP/HPP | Mewujudkan pembagian kerja, konsolidasi kirim, *dashboard* margin privat & pelaporan MOV |
+| **Tujuan Bisnis** | Mewujudkan visibilitas kapasitas bengkel & penawaran/pesanan terversi dan fondasi autentikasi serta sinkronisasi offline dasar (*walking skeleton*) | Mewujudkan bukti asal bahan per *batch*, inspeksi QC, *offline-first*, dan proteksi IP/HPP | Mewujudkan pembagian kerja, konsolidasi kirim, *dashboard* margin privat & pelaporan MOV |
 | **Hipotesis Utama** | **H1:** Transparansi kapasitas menurunkan keterlambatan.<br>**H2:** Perajin mampu mengisi profil via ponsel ≤10 menit. | **H3:** Pencatatan per *batch* + *hash* diterima lembaga verifikasi.<br>**H4:** Sinkronisasi *offline* andal (≥98%) di lokasi sinyal lemah. | **H5:** Konsolidasi & bagi kerja mempercepat waktu pemenuhan.<br>**H6:** *Dashboard* margin privat dipakai rutin oleh perajin. |
-| **Cakupan User Story** | US-01, US-02, US-04, US-05 | US-03, US-06, US-07, US-08, US-09, US-10, US-11 | US-12, US-13, US-14, US-15, US-16, US-17 |
-| **Analisis & Desain** | Studi lapangan 3 lokasi, kamus data, *wireframe* mobile diuji bersama perajin | Peta dokumen asal bahan, alur QC, arsitektur IndexedDB *offline* & RBAC/watermark | Alur logistik konsolidasi, formulasi margin privat, *dashboard* KPI MOV |
+| **Cakupan User Story** | US-01, US-02, US-04, US-05, US-10a, US-11a (31 SP) | US-03, US-06, US-07, US-08, US-09, US-10b, US-11b (41 SP) | US-12, US-13, US-14, US-15, US-16, US-17 (26 SP) |
+| **Analisis & Desain** | Studi lapangan 3 lokasi, kamus data, *wireframe* mobile diuji bersama perajin | Peta dokumen asal bahan, alur QC, penanganan konflik *offline* dan *Data Tiering*/*watermark* server | Alur logistik konsolidasi, formulasi margin privat, *dashboard* KPI MOV |
 | **Konstruksi & Uji** | 18 hari bangun + 5 hari uji fungsi, kegunaan & UAT | 22 hari bangun + 6 hari uji *offline sync*, keamanan (RBAC/HPP) & UAT | 14 hari bangun + 5 hari uji *end-to-end*, performa & UAT |
-| **Acceptance Criteria** | ≥70% bengkel pilot (1 lokasi) mengisi profil dalam 3 minggu; SUS ≥68; 0 cacat kritis | ≥85% *batch* pilot lengkap; sukses sinkronisasi ≥98%; 0 kebocoran HPP/IP; 0 cacat kritis | Waktu pemenuhan pilot ≤38 hari; ≥50% perajin mengakses margin mingguan; kesiapan operasi terpenuhi |
+| **Acceptance Criteria** | ≥70% bengkel pilot (1 lokasi) mengisi profil dalam 2 minggu; SUS ≥68; 0 cacat kritis; sinkronisasi dasar berhasil di lokasi sinyal lemah | ≥85% *batch* pilot lengkap; sukses sinkronisasi ≥98%; 0 kebocoran HPP/IP; 0 cacat kritis | Waktu pemenuhan pilot ≤38 hari; ≥50% perajin mengakses margin mingguan; kesiapan operasi terpenuhi |
+
+*Beban iterasi diseimbangkan: kecepatan rencana ±1,72, 1,86, dan 1,86 SP/hari kerja konstruksi (31/18, 41/22, 26/14), dan risiko terbesar (offline) diuji sejak iterasi pertama.*
 
 ### c. Team Learning Record & Action Plan per Iterasi (Marchewka Bab 2 Fig. 2.11–2.12)
 
@@ -847,7 +934,7 @@ flowchart TB
 
 | Gate | Kriteria Keluar (*Exit Criteria*) | Keputusan: **Lanjut** | Keputusan: **Ubah** | Keputusan: **Tunda** | Keputusan: **Hentikan** |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| **Gate 0 (Pasca Inisiasi)** | MOV, *Business Case*, *Project Board* & pagu Rp2.000 jt disetujui | Semua terpenuhi | Revisi target MOV bila tidak dapat diverifikasi | Dukungan sponsor/dinas belum lengkap | Tidak ada pemilik manfaat (*benefit owner*) |
+| **Gate 0 (Pasca Inisiasi)** | MOV, *Business Case*, *Project Board* & pagu Rp2.000 jt disetujui; kebijakan *schedule reserve* disepakati | Semua terpenuhi | Revisi target MOV bila tidak dapat diverifikasi | Dukungan sponsor/dinas belum lengkap | Tidak ada pemilik manfaat (*benefit owner*) |
 | **Gate 1 (Hari 72)** | Acceptance It-1 lulus; H1–H2 teruji; 0 cacat kritis | ≥80% kriteria utama terpenuhi | Hipotesis ditolak sebagian, tetapi ada alternatif UI/alur | Ketergantungan eksternal belum siap | Hipotesis inti gagal total & CPI/SPI < 0,70 |
 | **Gate 2 (Hari 128)** | H3–H4 teruji; 0 cacat kritis; bukti asal diterima lembaga; *sync* ≥98% | ≥80% kriteria utama terpenuhi | Ubah model pencatatan/alur *offline* & revisi scope It-3 via *Change Control* | Bentrok slot inspeksi atau puncak ekspor ekstrem | Model verifikasi ditolak hukum oleh lembaga |
 | **Gate 3 (Hari 161)** | Ambang minimum MOV pilot tercapai/terarah; *operational readiness* & transfer pengetahuan selesai | Serah terima penuh & siapkan syarat perluasan | Ubah ruang lingkup perluasan | Perbaikan adopsi/stabilisasi dahulu sebelum perluasan | Tidak ada jalur realistis menuju MOV |
@@ -883,7 +970,7 @@ Mengikuti **Template Project Charter Figure 4.5 Marchewka (hal. 109)**:
 - **Diputuskan PM:** Penjadwalan ulang di dalam *float*; perubahan biaya ≤ Rp20 juta dan dampak jalur kritis ≤ 3 hari kerja; pencairan *contingency* ≤ Rp20 juta/kejadian (kumulatif ≤ 50% cadangan); penugasan ulang anggota tim & triase cacat; eksekusi respons risiko sesuai *Risk Plan*.
 - **Wajib Dieskalasikan ke Project Board:** Perubahan MOV, *scope Must*, *baseline* biaya/jadwal, atau perubahan > Rp20 juta / > 3 hari kritis; pencairan *contingency* > Rp20 juta/kejadian atau kumulatif > 50%; pemilihan/penggantian vendor; kebijakan akses data HPP & IP desain; konflik antar-stakeholder tak terselesaikan; serta keputusan *stage-gate* (lanjut/ubah/tunda/hentikan).
 
-**RACI Matrix (Telah Diperbaiki — Akuntabilitas UAT & Penerimaan Iterasi di Project Board/Sponsor):**
+**RACI Matrix:**
 *(R = Responsible / Pelaksana, A = Accountable / Penanggung Jawab Akhir, C = Consulted, I = Informed)*
 
 | Keputusan / Deliverable | Board | PM | Analis | Tech Lead | QA | Fasilitator | Dinas | Lembaga Verif. |
@@ -900,7 +987,7 @@ Mengikuti **Template Project Charter Figure 4.5 Marchewka (hal. 109)**:
 
 ### c. Struktur Organisasi Proyek & Komposisi Tim Inti (Maks. 8 Personel)
 
-Proyek dijalankan menggunakan **Struktur *Strong Matrix / Project-Based Hybrid*** (Marchewka Bab 4 Fig. 4.3): tim inti (8 personel penuh waktu) melapor langsung kepada Project Manager demi kesatuan komando (*unity of command*) dan kecepatan koordinasi lintas 3 lokasi pilot, sementara *Subject Matter Experts* (SME: desainer, eksportir, lembaga verifikasi, dinas, perwakilan perajin) terlibat paruh waktu dari unit/instansi masing-masing.
+Proyek dijalankan menggunakan **Struktur Berbasis Proyek (*Project Organization*) dengan SME bermatriks** (Marchewka Bab 4 Fig. 4.3): tim inti (8 personel penuh waktu) melapor langsung kepada Project Manager demi kesatuan komando (*unity of command*) dan kecepatan koordinasi lintas 3 lokasi pilot, sementara *Subject Matter Experts* (SME: desainer, eksportir, lembaga verifikasi, dinas, perwakilan perajin) terlibat paruh waktu dari unit/instansi masing-masing.
 
 ```mermaid
 flowchart TB
@@ -966,19 +1053,18 @@ flowchart TB
 ```
 
 ### b. Work Breakdown Structure (WBS — *100% Rule*) & WBS Dictionary Lengkap
-*(Telah diperbaiki sehingga **seluruh 7 elemen Level-1** memiliki deliverable, acceptance criteria, dan alokasi biaya yang tepat berjumlah **Rp1.840 juta**; elemen `3.0 + 4.0 = Rp900 juta`, konsisten dengan "biaya awal sistem" pada Soal 2).*
 
 | Kode WBS | Elemen / Work Package | Deskripsi Pekerjaan | Deliverable Utama | Kriteria Penerimaan | Biaya (Jt Rp) |
 | :---: | :--- | :--- | :--- | :--- | :---: |
-| **1.0** | **Manajemen Proyek** | 1.1 Piagam & MOV; 1.2 Rencana & *Baseline*; 1.3 Pemantauan EVM, pelaporan & risiko (*Level of Effort*); 1.4 Penutupan & PIR | *Project Charter*, *Baseline Plan*, Laporan EVM bulanan, *Closure Report* | Disetujui formal oleh *Project Board* | **160** |
+| **1.0** | **Manajemen Proyek** | 1.1 Piagam & MOV; 1.2 Rencana & *Baseline*; 1.3 Pemantauan EVM, pelaporan & risiko (*Level of Effort*); 1.4 Penutupan & PIR | *Project Charter*, *Baseline Plan*, Laporan EVM bulanan, *Closure Report* | Disetujui formal oleh *Project Board* | **155** |
 | **2.0** | **Pemahaman & Fondasi** | 2.1 Studi lapangan 3 lokasi; 2.2 Standar & kamus data; 2.3 Kebijakan akses HPP & proteksi IP desain | Laporan studi lapangan, Kamus Data, Kebijakan *Data Tiering* & IP | Divalidasi perwakilan perajin, desainer & lembaga | **180** |
-| **3.0** | **Arsitektur, Pengadaan & Infrastruktur** | 3.1 Keputusan arsitektur (ADR 1–4); 3.2 Pengadaan vendor/komponen OSS; 3.3 Setup infrastruktur *cloud*, CI/CD & *escrow* | Dokumen ADR, Kontrak Vendor, Lingkungan *Staging/Production* & *Escrow* | Infrastruktur siap pakai, lolos cek keamanan awal | **120** |
+| **3.0** | **Arsitektur, Pengadaan & Infrastruktur** | 3.1 Keputusan arsitektur (ADR 1–5); 3.2 Pengadaan vendor/komponen OSS; 3.3 Setup infrastruktur *cloud*, CI/CD & *escrow* | Dokumen ADR, Kontrak Vendor, Lingkungan *Staging/Production* & *Escrow* | Infrastruktur siap pakai, lolos cek keamanan awal | **120** |
 | **4.0** | **Pengembangan Sistem (3 Iterasi)** | 4.1 Konstruksi Iterasi 1; 4.2 Konstruksi Iterasi 2 (*Offline Sync*, *Batch*, QC, RBAC); 4.3 Konstruksi Iterasi 3 (Konsolidasi, Margin Privat, MOV) | Aplikasi PWA *Offline-First* (kode sumber + API terbuka + *seed data*) | Seluruh *User Story Must* & *Should* lulus *Definition of Done* | **780** |
 | **5.0** | **Kualitas & Keamanan Independen** | 5.1 Uji fungsi, kegunaan & UAT per iterasi; 5.2 Uji keamanan (RBAC, isolasi HPP, *watermark*, duplikasi *hash*) & uji beban | Laporan UAT, Laporan *Security/Pen-Test*, Laporan Uji *Offline Sync* | **0 cacat kritis**, *sync* ≥98%, *zero HPP leakage* | **160** |
 | **6.0** | **Adopsi, Pelatihan & Pilot** | 6.1 Pelatihan berjenjang (sebelum musim puncak); 6.2 *Coaching* lapangan & *champion*; 6.3 Pilot 3 lokasi (Jepara, Yogyakarta, Bali) | Modul pelatihan lokal, Laporan Pilot 1–3 & Evaluasi LLC | SUS ≥70; pilot berjalan di 3 lokasi tanpa ganggu operasi rutin | **380** |
 | **7.0** | **Serah Terima & Kesiapan Operasi** | 7.1 Kesiapan operasi (2 admin + 1 *data steward*, *runbook*, *backup*); 7.2 Transfer pengetahuan & *hypercare* awal | *Runbook*, Panduan Pengguna, Berita Acara Serah Terima & SLA | Checklist *Operational Readiness* 100% terpenuhi | **60** |
-| — | **Total Cost Baseline (100% WBS)** | *(Sub-total Sistem 3.0 + 4.0 = Rp900 jt; Non-Sistem = Rp940 jt)* | — | — | **1.840** |
-| — | **Contingency Reserve (Berbasis Risiko)** | Cadangan terukur ≈ Total EMV 14 risiko (Rp156,25 jt, dibulatkan) | Dana kontingensi terkelola sesuai ambang eskalasi | Pencairan terdokumentasi di *Risk & Change Log* | **160** |
+| — | **Total Cost Baseline (100% WBS)** | *(Sub-total Sistem 3.0 + 4.0 = Rp900 jt; Non-Sistem = Rp935 jt)* | — | — | **1.835** |
+| — | **Contingency Reserve (Berbasis Risiko)** | Cadangan terukur ≈ Total EMV 16 risiko (Rp164,50 jt, dibulatkan) | Dana kontingensi terkelola sesuai ambang eskalasi | Pencairan terdokumentasi di *Risk & Change Log* | **165** |
 | — | **Budget at Completion (BAC)** | **Total Anggaran Proyek Maksimum** | — | **Sesuai pagu kasus ≤ Rp2.000 juta** | **2.000** |
 
 ### c. Prosedur Kendali Perubahan Ruang Lingkup (*Scope Change Control*, Marchewka Bab 5 Fig. 5.6–5.7)
@@ -990,7 +1076,7 @@ Untuk mencegah *scope grope*, *scope creep*, dan *scope leap* (seperti usulan fi
 
 ## 4.4 Schedule, Critical Path, PERT, Gantt Chart & Cost Baseline (Marchewka Bab 6)
 
-*(Jadwal ini menyempurnakan draf awal 159 hari dengan menerapkan **Strict Stage-Gate Dependencies** — konstruksi Iterasi 2 baru dimulai setelah Gate 1, dan Iterasi 3 baru dimulai setelah Gate 2 — serta menyelaraskan Milestone M2 setelah studi lapangan & arsitektur. Total durasi tetap aman pada **164 hari kerja** ≤ batas 168 hari kerja / 8 bulan).*
+*(Jadwal baseline memakai **Strict Stage-Gate Dependencies**: konstruksi Iterasi 2 dimulai setelah Gate 1, dan Iterasi 3 setelah Gate 2; target baseline 164 hari kerja dengan estimasi PERT 168,0 hari kerja.)*
 
 ### a. Daftar Aktivitas, Dependensi, CPM (ES, EF, LS, LF, Float) & Estimasi PERT 3-Titik
 
@@ -1000,7 +1086,7 @@ Untuk mencegah *scope grope*, *scope creep*, dan *scope leap* (seperti usulan fi
 | **C** | 2.1 | Studi Lapangan 3 Lokasi Pilot | A | 8 | (6, 8, 12) | 8,33 | 5 | 13 | 5 | 13 | **0** | **Ya** | Analis, Koord. |
 | **D** | 2.2 | Penyusunan Standar & Kamus Data | C | 8 | (6, 8, 10) | 8,00 | 13 | 21 | 24 | 32 | 11 | Tidak | Analis, Steward |
 | **E** | 2.3 | Kebijakan Akses HPP & Proteksi IP | C | 6 | (5, 6, 9) | 6,33 | 13 | 19 | 26 | 32 | 13 | Tidak | PM, Analis, Board |
-| **F** | 3.1 | Arsitektur Sistem & ADR (ADR-01..04) | C | 6 | (5, 6, 9) | 6,33 | 13 | 19 | 13 | 19 | **0** | **Ya** | Tech Lead |
+| **F** | 3.1 | Arsitektur Sistem & ADR (ADR-01..05) | C | 6 | (5, 6, 9) | 6,33 | 13 | 19 | 13 | 19 | **0** | **Ya** | Tech Lead |
 | **B** | 1.2 | Rencana Proyek Detail & Baseline | F | 5 | (4, 5, 6) | 5,00 | 19 | 24 | 27 | 32 | 8 | Tidak | PM, Analis |
 | **G** | 3.2 | Pengadaan Komponen OSS & Vendor | F | 8 | (6, 8, 12) | 8,33 | 19 | 27 | 19 | 27 | **0** | **Ya** | PM, Tech Lead |
 | **H** | 3.3 | Setup Infrastruktur, CI/CD & Escrow | G | 5 | (4, 5, 8) | 5,33 | 27 | 32 | 27 | 32 | **0** | **Ya** | Tech Lead, Dev1 |
@@ -1023,8 +1109,8 @@ Untuk mencegah *scope grope*, *scope creep*, dan *scope leap* (seperti usulan fi
 
 **Ringkasan Analisis CPM & PERT:**
 - **Jalur Kritis (*Critical Path*):** `A → C → F → G → H → I → J → K → L → M → N → O → Q → R → S → T → U → W → X → Y`
-- **Durasi Deterministik (CPM):** **164 hari kerja** (±7,8 bulan) → menyisakan *schedule buffer* **4 hari kerja** di bawah batas 168 hari kerja.
-- **Durasi Ekspektasi PERT ($T_e$):** **168,0 hari kerja** dengan Varians $\sum \sigma^2 = 13,00$ dan Standar Deviasi $\sigma_{\text{CP}} = \mathbf{3,61}$ **hari kerja** (rentang kepercayaan 68%: `164,4–171,6` hari; 95%: `160,8–175,2` hari). Aktivitas dengan variabilitas tertinggi yang wajib dikawal ketat adalah **N (Konstruksi It-2, $\sigma = 1,67$)** dan **I (Konstruksi It-1, $\sigma = 1,33$)**.
+- **Durasi Deterministik (CPM):** **164 hari kerja** (±7,8 bulan) sebagai **target baseline**, dengan *buffer* 4 hari kerja terhadap batas 168 hari kerja.
+- **Durasi Ekspektasi PERT ($T_e$):** **168,0 hari kerja** dengan Varians $\sum \sigma^2 = 13,00$ dan Standar Deviasi $\sigma_{\text{CP}} = \mathbf{3,61}$ hari kerja (rentang kepercayaan 68%: `164,4–171,6` hari; 95%: `160,8–175,2` hari). Artinya peluang selesai ≤ 164 hari ±13%, ≤ 168 hari ±50%, dan ≤ 175 hari ±97%. Karena itu 164 hari adalah target, bukan jaminan; risiko jadwal dikelola dengan (a) usulan *schedule reserve* kepada Project Board pada Gate 0, (b) penyederhanaan fitur *Should* (US-14/US-16) bila SPI < 0,90, dan (c) pemantauan ketat aktivitas dengan variabilitas tertinggi: **N (Konstruksi It-2, $\sigma = 1,67$)** dan **I (Konstruksi It-1, $\sigma = 1,33$)**.
 - **Milestones Utama:** **M1** Piagam & MOV Disetujui (Hari 5); **M2** Baseline Proyek Disetujui (Hari 24); **M3** Gate 1 (Hari 72); **M4** Gate 2 (Hari 128); **M5** Serah Terima & Kesiapan Operasi (Hari 161); **M6** Penutupan Proyek (Hari 164).
 
 ### b. Activity on the Node (AON) Network Diagram (Marchewka Bab 6 Fig. 6.4)
@@ -1109,7 +1195,7 @@ gantt
 4. **Literasi Digital & *Resource Leveling*:** Karena *Strict Stage-Gate* memisahkan konstruksi (`I, N, T`) dari pilot (`L, R, W`), tim pengembang tidak mengalami *overallocation* (beban puncak ≤ 100% per peran); saat fase pilot berlangsung, developer berfokus pada perbaikan *bug* pilot dan dokumentasi *runbook* secara terukur.
 
 ### d. Cost Baseline, Distribusi Planned Value (Kurva-S) & Trade-Off Plan
-- **Cost Baseline:** Rp1.840 juta + **Contingency Reserve:** Rp160 juta = **BAC Rp2.000 juta**.
+- **Cost Baseline:** Rp1.835 juta + **Contingency Reserve:** Rp165 juta = **BAC Rp2.000 juta**.
 - **Distribusi Planned Value (PV) Kumulatif Bulanan (Juta Rp):**
 
 | Bulan | B1 | B2 | B3 | **B4 (Titik Uji EVM)** | B5 | B6 | B7 | B8 (BAC) |
@@ -1118,13 +1204,13 @@ gantt
 | **PV Kumulatif (Jt Rp)** | 180 | 420 | 700 | **1.000** | 1.300 | 1.600 | 1.850 | **2.000** |
 
 - **Rencana *Trade-Off* (Jika Estimasi/Biaya Melampaui Pagu Rp150–250 Juta):** Prioritaskan penyederhanaan fitur **Should** (*dashboard* margin lanjutan ±Rp60 jt, portal eksportir menjadi laporan statis ±Rp50 jt, skema *training-of-trainers* ±Rp40 jt → hemat ±Rp150 jt) dan **hindari** pengurangan lokasi pilot dari 3 ke 2 lokasi karena melemahkan validitas bukti MOV serta keadilan akses antar wilayah.
-- **Kick-Off Meeting (Marchewka Bab 6 hal. 164):** Dilaksanakan pada Hari ke-24 tepat setelah *M2 Baseline Disetujui* bersama *Project Board*, tim inti, dan perwakilan 3 lokasi pilot untuk menyatukan pemahaman MOV, aturan main *Change Control*, dan komitmen adopsi.
+- **Kick-Off Meeting (praktik standar peluncuran proyek):** Dilaksanakan pada Hari ke-24 tepat setelah *M2 Baseline Disetujui* bersama *Project Board*, tim inti, dan perwakilan 3 lokasi pilot untuk menyatukan pemahaman MOV, aturan main *Change Control*, dan komitmen adopsi.
 
 ---
 
 ## 4.5 Risk Management Plan & Quality Plan (Marchewka Bab 7)
 
-### a. Risk Register (14 Risiko dengan Estimasi Dampak Biaya & EMV Transparan)
+### a. Risk Register (16 Risiko dengan Estimasi Dampak Biaya & EMV Transparan)
 Mengacu pada **Marchewka Bab 7 (Fig. 7.1–7.2 & Table 7.3)**: Skor Risiko = $P \times I$ (skala $I$: 0–10); $\text{EMV} = P \times \text{Dampak Biaya (Jt Rp)}$.
 
 | ID | Risiko (Ancaman) | Tipe & Sumber | P | I (0–10) | Skor ($P \cdot I$) | Dampak Biaya (Jt) | EMV (Jt) | Risk Owner | Strategi & Respons | Trigger / Early Warning |
@@ -1140,21 +1226,23 @@ Mengacu pada **Marchewka Bab 7 (Fig. 7.1–7.2 & Table 7.3)**: Skor Risiko = $P 
 | **R05** | Keterlambatan konsolidasi pengiriman | Non-teknis (Process) | 40% | 6 | **2,40** | 15 | **6,00** | Koord. Lapangan | **Mitigasi:** jadwal konsolidasi rutin, *buffer* muat, aturan prioritas | Antrean konsolidasi > 3 hari |
 | **R12** | Kebocoran data HPP bengkel ke eksportir/pesaing | Teknis (Security) | 25% | 9 | **2,25** | 25 | **6,25** | Tech Lead | **Mitigasi:** *Data Tiering* Tier 3, isolasi API DTO, enkripsi, RBAC ketat | Anomali akses / gagal uji *pen-test* RBAC |
 | **R10** | Anggota kunci keluar / keterbatasan TI internal | Non-teknis (People) | 30% | 7 | **2,10** | 30 | **9,00** | PM | **Mitigasi:** *pair programming* Eksternal–Internal, dokumentasi *runbook* | Pemberitahuan *resign* anggota kunci |
+| **R15** | Data *offline* hilang (penyimpanan perangkat iOS dibersihkan sistem) | Teknis (Product/Platform) | 30% | 7 | **2,10** | 15 | **4,50** | Tech Lead | **Mitigasi:** wajib *install* ke *Home Screen*, `storage.persist()`, sinkronisasi saat aplikasi dibuka, peringatan "Terakhir sinkron" | Pengguna iOS tidak sinkron > 5 hari |
+| **R16** | Perangkat hilang atau dipakai bersama sehingga data HPP terpapar | Teknis (Security) | 25% | 8 | **2,00** | 15 | **3,75** | Tech Lead | **Mitigasi:** basis data per pengguna, enkripsi HPP lokal berbasis PIN, *remote logout*, *Role Switcher* hanya di *build* demo | Laporan kehilangan perangkat / login dari perangkat baru |
 | **R13** | Musim puncak ekspor mengganggu pelatihan/pilot | Non-teknis (Env) | 40% | 5 | **2,00** | 10 | **4,00** | PM | **Avoid:** seluruh pelatihan tuntas sebelum Hari ke-106 | Kehadiran pelatihan < 60% |
 | **R14** | Keterlambatan slot inspeksi / jeda pengeringan | Non-teknis (Env/Ext) | 40% | 5 | **2,00** | 10 | **4,00** | Koord. Lapangan | **Mitigasi:** pemesanan slot awal (Aktivitas P, *float* 23 hari) | Slot belum terkonfirmasi H−15 |
 | **R11** | Vendor gagal kirim / *vendor lock-in* | Non-teknis (Ext) | 20% | 8 | **1,60** | 50 | **10,00** | PM | **Transfer + Mitigasi:** kontrak *fixed-price* per iterasi, *escrow*, OSS & standar terbuka | Keterlambatan *sprint* vendor berulang |
-| — | **Total EMV (Dasar Contingency Reserve)** | — | — | — | — | — | **156,25** | — | **Dibulatkan menjadi Contingency Reserve = Rp160 juta** | — |
+| — | **Total EMV (Dasar Contingency Reserve)** | — | — | — | — | — | **164,50** | — | **Dibulatkan menjadi Contingency Reserve = Rp165 juta** | — |
 
 ### b. Probability–Impact Matrix & Pengelompokan Penanganan
 
 | Probabilitas | Dampak Rendah ($I \le 4$) | Dampak Sedang ($I = 5\text{–}6$) | Dampak Tinggi ($I \ge 7$) |
 | :--- | :---: | :---: | :---: |
 | **Tinggi ($P \ge 50\%$)** | — | R03, R08, R09 | **R04, R06, R07** *(Zona Kritis)* |
-| **Sedang ($30\text{–}49\%$)** | — | R05, R13, R14 | **R01, R02, R10** *(Prioritas Tinggi)* |
-| **Rendah ($< 30\%$)** | — | — | **R11, R12** *(Dampak Katastrofik — Wajib Mitigasi)* |
+| **Sedang ($30\text{–}49\%$)** | — | R05, R13, R14 | **R01, R02, R10, R15** *(Prioritas Tinggi)* |
+| **Rendah ($< 30\%$)** | — | — | **R11, R12, R16** *(Dampak Katastrofik — Wajib Mitigasi)* |
 
 - **Dikurangi via Pembelajaran (LLC):** R03, R05, R07, R08, R09.
-- **Mitigasi Teknis:** R01 (validasi & *hash*), R02 (*watermark* & *grant*), R04 (*checklist*), R06 (*adapter*), R11 (OSS), R12 (*Data Tiering* & RBAC).
+- **Mitigasi Teknis:** R01 (validasi & *hash*), R02 (*watermark* & *grant*), R04 (*checklist*), R06 (*adapter*), R11 (OSS), R12 (*Data Tiering* & RBAC), R15 (retensi PWA iOS & `storage.persist()`), R16 (enkripsi HPP lokal berbasis PIN & *remote logout*).
 - **Intervensi Organisasi:** R01 (otoritas lembaga), R04 (SOP QC), R07 (insentif & *champion*), R10 (*pairing*), R11 (kontrak & *escrow*), R13–R14 (penjadwalan).
 - **Risk Monitoring & Control (Marchewka Bab 7 hal. 193):** *Risk Reviews* mingguan internal tim (bagian dari LLC), *Risk Status Report* bulanan ke *Project Board*, dan *Risk Audit* independen pada setiap *stage-gate*.
 
